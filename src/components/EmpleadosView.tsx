@@ -13,7 +13,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
 import { api } from '../services/api.ts';
-import { esAdministrador, type Empleado } from '../types/alcohontrol.ts';
+import { esAdministrador, type Empleado, type VentaPorEmpleado } from '../types/alcohontrol.ts';
+import { formatCurrency } from '../utils/format.ts';
 
 interface EmpleadosViewProps {
   searchQuery: string;
@@ -43,6 +44,7 @@ function getInitials(nombre: string): string {
 
 export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
+  const [reporteEmpleados, setReporteEmpleados] = useState<VentaPorEmpleado[]>([]);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('todos');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -67,8 +69,9 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.empleados.listar();
-      setEmpleados(data);
+      const [emps, reporte] = await Promise.all([api.empleados.listar(), api.reportes.empleados()]);
+      setEmpleados(emps);
+      setReporteEmpleados(reporte);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar personal.');
     } finally {
@@ -78,11 +81,11 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
 
   useEffect(() => {
     let cancelled = false;
-    api.empleados
-      .listar()
-      .then((data) => {
+    Promise.all([api.empleados.listar(), api.reportes.empleados()])
+      .then(([emps, reporte]) => {
         if (!cancelled) {
-          setEmpleados(data);
+          setEmpleados(emps);
+          setReporteEmpleados(reporte);
           setError(null);
         }
       })
@@ -102,6 +105,14 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
     const timer = window.setTimeout(() => setFeedback(null), 4000);
     return () => window.clearTimeout(timer);
   }, [feedback]);
+
+  const metricasPorEmpleado = useMemo(() => {
+    const map = new Map<number, VentaPorEmpleado>();
+    for (const r of reporteEmpleados) {
+      map.set(r.IdEmpleado, r);
+    }
+    return map;
+  }, [reporteEmpleados]);
 
   const counts = useMemo(() => {
     const admins = empleados.filter((e) => esAdministrador(e.Puesto)).length;
@@ -183,6 +194,8 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
     { id: 'cajero', label: 'Cajeros', count: counts.cajero },
     { id: 'admin', label: 'Administradores', count: counts.admin },
   ];
+
+  const deleteTargetStats = deleteTarget ? metricasPorEmpleado.get(deleteTarget.IdEmpleado) : undefined;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
@@ -299,9 +312,17 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
               flexShrink: 0,
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 13,
+                color: 'var(--text-secondary)',
+              }}
+            >
               <Users size={16} color="var(--accent-gold)" />
-              Turnos y permisos de acceso
+              Turnos, permisos y desempeño histórico
             </span>
             <span className="badge badge-neutral num-tabular">
               {filtrados.length} {filtrados.length === 1 ? 'empleado' : 'empleados'}
@@ -320,12 +341,19 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
                     <th>Empleado</th>
                     <th>Puesto</th>
                     <th>Teléfono</th>
+                    <th>Ventas acumuladas</th>
+                    <th>Total histórico</th>
                     <th style={{ textAlign: 'right', width: 100 }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtrados.map((emp) => {
                     const isAdmin = esAdministrador(emp.Puesto);
+                    const stats = metricasPorEmpleado.get(emp.IdEmpleado);
+                    const totalVentas = stats?.TotalVentas ?? 0;
+                    const totalArticulos = stats?.TotalArticulosVendidos ?? 0;
+                    const montoTotal = stats?.MontoTotalVendido ?? 0;
+
                     return (
                       <tr key={emp.IdEmpleado} className="inv-row">
                         <td>
@@ -360,6 +388,20 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
                             <Phone size={13} color="var(--text-muted)" />
                             {emp.Telefono}
                           </span>
+                        </td>
+                        <td className="num-tabular" style={{ color: totalVentas > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                          {totalVentas > 0
+                            ? `${totalVentas} ${totalVentas === 1 ? 'venta' : 'ventas'} · ${totalArticulos} uds`
+                            : 'Sin ventas'}
+                        </td>
+                        <td
+                          className="num-tabular"
+                          style={{
+                            fontWeight: 600,
+                            color: montoTotal > 0 ? 'var(--accent-gold)' : 'var(--text-muted)',
+                          }}
+                        >
+                          {formatCurrency(montoTotal)}
                         </td>
                         <td style={{ textAlign: 'right', width: 100 }}>
                           <div className="inv-row-actions">
@@ -506,10 +548,13 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
               />
               <div>
                 ¿Seguro que deseas eliminar a <strong>{deleteTarget.Nombre}</strong>? Esta acción no se puede deshacer.
-                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Si el empleado tiene ventas registradas en el historial, la base de datos impedirá eliminarlo para
-                  proteger la integridad de los cortes.
-                </div>
+                {(deleteTargetStats?.TotalVentas ?? 0) > 0 && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Aviso: tiene <strong className="num-tabular">{deleteTargetStats?.TotalVentas}</strong>{' '}
+                    {deleteTargetStats?.TotalVentas === 1 ? 'venta registrada' : 'ventas registradas'}. La base de
+                    datos impedirá eliminarlo para proteger el historial de cortes.
+                  </div>
+                )}
               </div>
             </div>
 

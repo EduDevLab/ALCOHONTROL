@@ -151,6 +151,31 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
+    actualizar: (idVenta: number, payload: { IdEmpleado?: number; FechaVenta?: string }) =>
+      request<{ mensaje: string; venta: VentaResumen }>(`/ventas/${idVenta}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    actualizarDetalle: (
+      idVenta: number,
+      idDetalle: number,
+      payload: { Cantidad: number; PrecioUnitario?: number },
+    ) =>
+      request<{ venta: VentaResumen; items: DetalleVentaItem[] }>(`/ventas/${idVenta}/detalle/${idDetalle}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    eliminarDetalle: (idVenta: number, idDetalle: number) =>
+      request<{ ventaEliminada: boolean; venta: VentaResumen | null; items: DetalleVentaItem[] }>(
+        `/ventas/${idVenta}/detalle/${idDetalle}`,
+        {
+          method: 'DELETE',
+        },
+      ),
+    eliminar: (idVenta: number) =>
+      request<{ mensaje: string; IdVenta: number }>(`/ventas/${idVenta}`, {
+        method: 'DELETE',
+      }),
   },
 
   reportes: {

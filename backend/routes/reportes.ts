@@ -124,10 +124,11 @@ reportesRouter.get('/reportes/corte', async (req, res) => {
       .input('Desde', sql.Date, desde)
       .input('Hasta', sql.Date, hasta)
       .query(`
-        SELECT IdVenta, FechaVenta, Empleado, TotalArticulosVendidos, TotalVenta
-        FROM dbo.Vista_Reporte_Ventas
-        WHERE FechaVenta >= @Desde AND FechaVenta <= @Hasta
-        ORDER BY FechaVenta DESC, IdVenta DESC
+        SELECT VR.IdVenta, VR.FechaVenta, V.IdEmpleado, VR.Empleado, VR.TotalArticulosVendidos, VR.TotalVenta
+        FROM dbo.Vista_Reporte_Ventas VR
+        INNER JOIN dbo.Ventas V ON VR.IdVenta = V.IdVenta
+        WHERE VR.FechaVenta >= @Desde AND VR.FechaVenta <= @Hasta
+        ORDER BY VR.FechaVenta DESC, VR.IdVenta DESC
       `);
 
     const empleadosRes = await pool

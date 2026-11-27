@@ -50,7 +50,7 @@ export function App() {
   const handleSelectEmpleado = (selected: Empleado) => {
     setEmpleado(selected);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
-    setVistaActiva('dashboard');
+    setVistaActiva(esAdministrador(selected.Puesto) ? 'dashboard' : 'pos');
   };
 
   const handleCerrarTurno = () => {
@@ -65,8 +65,8 @@ export function App() {
     return <TurnoSelector onSelect={handleSelectEmpleado} />;
   }
 
-  const vistaEfectiva: VistaId =
-    vistaActiva === 'empleados' && !esAdministrador(empleado.Puesto) ? 'dashboard' : vistaActiva;
+  const isAdmin = esAdministrador(empleado.Puesto);
+  const vistaEfectiva: VistaId = isAdmin ? vistaActiva : 'pos';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -100,7 +100,7 @@ export function App() {
             {vistaEfectiva === 'inventario' && (
               <InventarioView searchQuery={searchQuery} onStockChanged={refreshAlerts} />
             )}
-            {vistaEfectiva === 'cortes' && <CortesView searchQuery={searchQuery} />}
+            {vistaEfectiva === 'cortes' && <CortesView searchQuery={searchQuery} onStockChanged={refreshAlerts} />}
             {vistaEfectiva === 'empleados' && <EmpleadosView searchQuery={searchQuery} />}
           </motion.div>
         </AnimatePresence>

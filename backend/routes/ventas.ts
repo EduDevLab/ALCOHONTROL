@@ -181,3 +181,261 @@ ventasRouter.post('/ventas', async (req, res) => {
     handleSqlError(res, err, 'Error al registrar la venta.');
   }
 });
+
+async function fetchVentaSummary(pool: Awaited<ReturnType<typeof getPool>>, idVenta: number) {
+  const res = await pool
+    .request()
+    .input('IdVenta', sql.Int, idVenta)
+    .query(`
+      SELECT
+        VR.IdVenta,
+        VR.FechaVenta,
+        V.IdEmpleado,
+        VR.Empleado,
+        VR.TotalArticulosVendidos,
+        VR.TotalVenta
+      FROM dbo.Vista_Reporte_Ventas VR
+      INNER JOIN dbo.Ventas V ON VR.IdVenta = V.IdVenta
+      WHERE VR.IdVenta = @IdVenta
+    `);
+  return res.recordset[0] ?? null;
+}
+
+async function fetchVentaItems(pool: Awaited<ReturnType<typeof getPool>>, idVenta: number) {
+  const res = await pool
+    .request()
+    .input('IdVenta', sql.Int, idVenta)
+    .query(`
+      SELECT IdDetalle, IdVenta, FechaVenta, Producto, Cantidad, PrecioUnitario, Subtotal
+      FROM dbo.Vista_Reporte_DetalleVenta
+      WHERE IdVenta = @IdVenta
+      ORDER BY IdDetalle ASC
+    `);
+  return res.recordset;
+}
+
+ventasRouter.put('/ventas/:id', async (req, res) => {
+  const idVenta = parsePositiveInt(req.params.id);
+  if (!idVenta) {
+    res.status(400).json({ error: 'IdVenta inválido.' });
+    return;
+  }
+
+  const { IdEmpleado, FechaVenta } = req.body ?? {};
+  const empId = IdEmpleado !== undefined ? parsePositiveInt(IdEmpleado) : null;
+  if (IdEmpleado !== undefined && !empId) {
+    res.status(400).json({ error: 'IdEmpleado debe ser un entero positivo.' });
+    return;
+  }
+  if (FechaVenta !== undefined && !isValidIsoDate(FechaVenta)) {
+    res.status(400).json({ error: 'FechaVenta debe tener formato YYYY-MM-DD.' });
+    return;
+  }
+  if (!empId && !FechaVenta) {
+    res.status(400).json({ error: 'Debe enviar IdEmpleado o FechaVenta para actualizar.' });
+    return;
+  }
+
+  try {
+    const pool = await getPool();
+    const existing = await pool
+      .request()
+      .input('Accion', sql.Int, 2)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_Ventas');
+    if (existing.recordset.length === 0) {
+      res.status(404).json({ error: 'Venta no encontrada.' });
+      return;
+    }
+
+    await pool
+      .request()
+      .input('Accion', sql.Int, 1)
+      .input('IdVenta', sql.Int, idVenta)
+      .input('FechaVenta', sql.Date, FechaVenta ?? null)
+      .input('IdEmpleado', sql.Int, empId)
+      .execute('dbo.PA_CRUD_Ventas');
+
+    const venta = await fetchVentaSummary(pool, idVenta);
+    res.json({ mensaje: 'Venta actualizada correctamente.', venta });
+  } catch (err) {
+    handleSqlError(res, err, 'Error al actualizar la venta.');
+  }
+});
+
+ventasRouter.put('/ventas/:id/detalle/:idDetalle', async (req, res) => {
+  const idVenta = parsePositiveInt(req.params.id);
+  const idDetalle = parsePositiveInt(req.params.idDetalle);
+  if (!idVenta || !idDetalle) {
+    res.status(400).json({ error: 'IdVenta e IdDetalle deben ser enteros positivos.' });
+    return;
+  }
+
+  const { Cantidad, PrecioUnitario } = req.body ?? {};
+  const cant = parsePositiveInt(Cantidad);
+  if (!cant) {
+    res.status(400).json({ error: 'La cantidad debe ser un entero positivo.' });
+    return;
+  }
+  const precio = PrecioUnitario !== undefined ? Number(PrecioUnitario) : null;
+  if (precio !== null && (!Number.isFinite(precio) || precio <= 0)) {
+    res.status(400).json({ error: 'PrecioUnitario debe ser mayor a 0.' });
+    return;
+  }
+
+  try {
+    const pool = await getPool();
+    const existing = await pool
+      .request()
+      .input('Accion', sql.Int, 2)
+      .input('IdDetalle', sql.Int, idDetalle)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+    if (existing.recordset.length === 0) {
+      res.status(404).json({ error: 'Partida de venta no encontrada.' });
+      return;
+    }
+
+    await pool
+      .request()
+      .input('Accion', sql.Int, 1)
+      .input('IdDetalle', sql.Int, idDetalle)
+      .input('IdVenta', sql.Int, idVenta)
+      .input('IdProducto', sql.Int, null)
+      .input('Cantidad', sql.Int, cant)
+      .input('PrecioUnitario', sql.Decimal(10, 2), precio)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+
+    const [venta, items] = await Promise.all([
+      fetchVentaSummary(pool, idVenta),
+      fetchVentaItems(pool, idVenta),
+    ]);
+    res.json({ venta, items });
+  } catch (err) {
+    handleSqlError(res, err, 'Error al actualizar la partida de la venta.');
+  }
+});
+
+ventasRouter.delete('/ventas/:id/detalle/:idDetalle', async (req, res) => {
+  const idVenta = parsePositiveInt(req.params.id);
+  const idDetalle = parsePositiveInt(req.params.idDetalle);
+  if (!idVenta || !idDetalle) {
+    res.status(400).json({ error: 'IdVenta e IdDetalle deben ser enteros positivos.' });
+    return;
+  }
+
+  const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+
+  try {
+    await transaction.begin();
+
+    const existing = await new sql.Request(transaction)
+      .input('Accion', sql.Int, 2)
+      .input('IdDetalle', sql.Int, idDetalle)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+    if (existing.recordset.length === 0) {
+      await transaction.rollback();
+      res.status(404).json({ error: 'Partida de venta no encontrada.' });
+      return;
+    }
+
+    await new sql.Request(transaction)
+      .input('Accion', sql.Int, 3)
+      .input('IdDetalle', sql.Int, idDetalle)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+
+    const remaining = await new sql.Request(transaction)
+      .input('Accion', sql.Int, 2)
+      .input('IdDetalle', sql.Int, null)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+
+    let ventaEliminada = false;
+    if (remaining.recordset.length === 0) {
+      await new sql.Request(transaction)
+        .input('Accion', sql.Int, 3)
+        .input('IdVenta', sql.Int, idVenta)
+        .execute('dbo.PA_CRUD_Ventas');
+      ventaEliminada = true;
+    }
+
+    await transaction.commit();
+
+    if (ventaEliminada) {
+      res.json({ ventaEliminada: true, venta: null, items: [] });
+      return;
+    }
+
+    const [venta, items] = await Promise.all([
+      fetchVentaSummary(pool, idVenta),
+      fetchVentaItems(pool, idVenta),
+    ]);
+    res.json({ ventaEliminada: false, venta, items });
+  } catch (err) {
+    try {
+      await transaction.rollback();
+    } catch {
+      // Transacción ya abortada.
+    }
+    handleSqlError(res, err, 'Error al devolver la partida de la venta.');
+  }
+});
+
+ventasRouter.delete('/ventas/:id', async (req, res) => {
+  const idVenta = parsePositiveInt(req.params.id);
+  if (!idVenta) {
+    res.status(400).json({ error: 'IdVenta inválido.' });
+    return;
+  }
+
+  const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+
+  try {
+    await transaction.begin();
+
+    const existing = await new sql.Request(transaction)
+      .input('Accion', sql.Int, 2)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_Ventas');
+    if (existing.recordset.length === 0) {
+      await transaction.rollback();
+      res.status(404).json({ error: 'Venta no encontrada.' });
+      return;
+    }
+
+    const detalles = await new sql.Request(transaction)
+      .input('Accion', sql.Int, 2)
+      .input('IdDetalle', sql.Int, null)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_DetalleVenta');
+
+    for (const det of detalles.recordset) {
+      await new sql.Request(transaction)
+        .input('Accion', sql.Int, 3)
+        .input('IdDetalle', sql.Int, det.IdDetalle)
+        .execute('dbo.PA_CRUD_DetalleVenta');
+    }
+
+    await new sql.Request(transaction)
+      .input('Accion', sql.Int, 3)
+      .input('IdVenta', sql.Int, idVenta)
+      .execute('dbo.PA_CRUD_Ventas');
+
+    await transaction.commit();
+
+    res.json({
+      mensaje: 'Venta cancelada y stock devuelto al inventario.',
+      IdVenta: idVenta,
+    });
+  } catch (err) {
+    try {
+      await transaction.rollback();
+    } catch {
+      // Transacción ya abortada.
+    }
+    handleSqlError(res, err, 'Error al cancelar la venta.');
+  }
+});

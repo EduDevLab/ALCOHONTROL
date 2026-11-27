@@ -5,6 +5,7 @@ import {
   DownloadSimple,
   Eye,
   Printer,
+  Trash,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
@@ -12,12 +13,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CortesBreakdownCard } from './cortes/CortesBreakdownCard.tsx';
 import { CortesTicketModal } from './cortes/CortesTicketModal.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
+import { Modal } from './ui/Modal.tsx';
 import { api } from '../services/api.ts';
-import type { CorteVentas, DetalleVentaItem, TipoCorte, VentaResumen } from '../types/alcohontrol.ts';
+import type { CorteVentas, DetalleVentaItem, Empleado, TipoCorte, VentaResumen } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
 
 interface CortesViewProps {
   searchQuery: string;
+  onStockChanged: () => void;
 }
 
 interface FeedbackNotice {
@@ -33,12 +36,13 @@ const TIPOS_CORTE: Array<{ id: TipoCorte; label: string }> = [
   { id: 'mensual', label: 'Mensual' },
 ];
 
-export function CortesView({ searchQuery }: CortesViewProps) {
+export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
   const [todayIso] = useState(() => getTodayIso());
   const [tipo, setTipo] = useState<TipoCorte>('diario');
   const [fecha, setFecha] = useState<string>(() => todayIso);
   const [reloadTick, setReloadTick] = useState(0);
   const [corte, setCorte] = useState<CorteVentas | null>(null);
+  const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
@@ -46,6 +50,9 @@ export function CortesView({ searchQuery }: CortesViewProps) {
   const [selectedVenta, setSelectedVenta] = useState<VentaResumen | null>(null);
   const [detalleItems, setDetalleItems] = useState<DetalleVentaItem[]>([]);
   const [detalleLoading, setDetalleLoading] = useState(false);
+
+  const [cancelTarget, setCancelTarget] = useState<VentaResumen | null>(null);
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +74,21 @@ export function CortesView({ searchQuery }: CortesViewProps) {
       cancelled = true;
     };
   }, [tipo, fecha, reloadTick]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.empleados
+      .listar()
+      .then((list) => {
+        if (!cancelled) setEmpleados(list);
+      })
+      .catch(() => {
+        // Opcional en cortes si el catálogo falla temporalmente
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!feedback || feedback.type !== 'success') return;
@@ -101,6 +123,76 @@ export function CortesView({ searchQuery }: CortesViewProps) {
       });
     } finally {
       setDetalleLoading(false);
+    }
+  };
+
+  const handleUpdateHeader = async (
+    idVenta: number,
+    payload: { IdEmpleado: number; FechaVenta: string },
+  ) => {
+    const res = await api.ventas.actualizar(idVenta, payload);
+    setSelectedVenta(res.venta);
+    setReloadTick((t) => t + 1);
+    setFeedback({ type: 'success', text: `Datos del ticket #${idVenta} actualizados.` });
+  };
+
+  const handleUpdateItemQty = async (idVenta: number, idDetalle: number, cantidad: number) => {
+    const res = await api.ventas.actualizarDetalle(idVenta, idDetalle, { Cantidad: cantidad });
+    setSelectedVenta(res.venta);
+    setDetalleItems(res.items);
+    setReloadTick((t) => t + 1);
+    onStockChanged();
+    setFeedback({
+      type: 'success',
+      text: `Ticket #${idVenta} actualizado y stock ajustado automáticamente.`,
+    });
+  };
+
+  const handleDeleteItem = async (idVenta: number, idDetalle: number) => {
+    const res = await api.ventas.eliminarDetalle(idVenta, idDetalle);
+    if (res.ventaEliminada) {
+      setSelectedVenta(null);
+      setDetalleItems([]);
+      setFeedback({
+        type: 'success',
+        text: `Ticket #${idVenta} eliminado y stock devuelto al inventario.`,
+      });
+    } else {
+      setSelectedVenta(res.venta);
+      setDetalleItems(res.items);
+      setFeedback({
+        type: 'success',
+        text: `Partida devuelta del ticket #${idVenta} y stock restaurado.`,
+      });
+    }
+    setReloadTick((t) => t + 1);
+    onStockChanged();
+  };
+
+  const confirmarCancelacion = async () => {
+    if (!cancelTarget || canceling) return;
+    setCanceling(true);
+    try {
+      await api.ventas.eliminar(cancelTarget.IdVenta);
+      if (selectedVenta?.IdVenta === cancelTarget.IdVenta) {
+        setSelectedVenta(null);
+        setDetalleItems([]);
+      }
+      setFeedback({
+        type: 'success',
+        text: `Venta #${cancelTarget.IdVenta} cancelada (${cancelTarget.TotalArticulosVendidos} uds devueltas al inventario).`,
+      });
+      setCancelTarget(null);
+      setReloadTick((t) => t + 1);
+      onStockChanged();
+    } catch (err) {
+      setCancelTarget(null);
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo cancelar la venta.',
+      });
+    } finally {
+      setCanceling(false);
     }
   };
 
@@ -369,7 +461,7 @@ export function CortesView({ searchQuery }: CortesViewProps) {
                           <th>Piezas</th>
                           <th>Total</th>
                           <th>Fecha</th>
-                          <th style={{ textAlign: 'right', width: 96 }}>Detalle</th>
+                          <th style={{ textAlign: 'right', width: 124 }}>Acciones</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -391,7 +483,7 @@ export function CortesView({ searchQuery }: CortesViewProps) {
                             <td className="num-tabular" style={{ color: 'var(--text-muted)' }}>
                               {formatDateShort(v.FechaVenta)}
                             </td>
-                            <td style={{ textAlign: 'right', width: 96 }}>
+                            <td style={{ textAlign: 'right', width: 124 }}>
                               <div className="inv-row-actions">
                                 <button
                                   type="button"
@@ -401,11 +493,24 @@ export function CortesView({ searchQuery }: CortesViewProps) {
                                     e.stopPropagation();
                                     void abrirDetalle(v);
                                   }}
-                                  title="Ver ticket"
+                                  title="Ver / Editar ticket"
                                   aria-label={`Ver ticket #${v.IdVenta}`}
                                 >
                                   <Eye size={13} />
                                   Ver
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-circle"
+                                  style={{ width: 28, height: 28, color: 'var(--status-danger)' }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCancelTarget(v);
+                                  }}
+                                  title="Cancelar venta"
+                                  aria-label={`Cancelar venta #${v.IdVenta}`}
+                                >
+                                  <Trash size={13} />
                                 </button>
                               </div>
                             </td>
@@ -428,11 +533,79 @@ export function CortesView({ searchQuery }: CortesViewProps) {
       )}
 
       <CortesTicketModal
+        key={selectedVenta?.IdVenta ?? 'none'}
         venta={selectedVenta}
         items={detalleItems}
+        empleados={empleados}
         loading={detalleLoading}
         onClose={() => setSelectedVenta(null)}
+        onUpdateHeader={handleUpdateHeader}
+        onUpdateItemQty={handleUpdateItemQty}
+        onDeleteItem={handleDeleteItem}
+        onRequestCancelVenta={(venta) => setCancelTarget(venta)}
       />
+
+      <Modal
+        open={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        eyebrow="Confirmar cancelación"
+        title={cancelTarget ? `Cancelar Venta #${cancelTarget.IdVenta}` : 'Cancelar Venta'}
+        disableClose={canceling}
+        width={430}
+      >
+        {cancelTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                padding: '12px 14px',
+                borderRadius: 'var(--radius-xl)',
+                background: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.28)',
+                color: '#fca5a5',
+                fontSize: 13,
+                lineHeight: 1.45,
+              }}
+            >
+              <WarningCircle
+                size={18}
+                weight="fill"
+                style={{ color: 'var(--status-danger)', flexShrink: 0, marginTop: 1 }}
+              />
+              <div>
+                ¿Seguro que deseas cancelar el ticket <strong>#{cancelTarget.IdVenta}</strong> por{' '}
+                <strong className="num-tabular">{formatCurrency(cancelTarget.TotalVenta)}</strong>?
+                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+                  Se devolverán automáticamente{' '}
+                  <strong className="num-tabular">{cancelTarget.TotalArticulosVendidos}</strong> unidades al inventario
+                  mediante SQL Server.
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-pill"
+                disabled={canceling}
+                onClick={() => setCancelTarget(null)}
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                className="btn btn-pill btn-danger"
+                disabled={canceling}
+                onClick={() => void confirmarCancelacion()}
+              >
+                {canceling ? 'Cancelando…' : 'Sí, cancelar venta'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -24,11 +24,11 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Resumen Operativo', icon: SquaresFour },
+  { id: 'dashboard', label: 'Resumen Operativo', icon: SquaresFour, adminOnly: true },
   { id: 'pos', label: 'Punto de Venta', icon: ShoppingCart },
-  { id: 'croquis', label: 'Croquis del Expendio', icon: MapTrifold },
-  { id: 'inventario', label: 'Inventario y Catálogos', icon: Package },
-  { id: 'cortes', label: 'Cortes y Reportes', icon: ChartBar },
+  { id: 'croquis', label: 'Croquis del Expendio', icon: MapTrifold, adminOnly: true },
+  { id: 'inventario', label: 'Inventario y Catálogos', icon: Package, adminOnly: true },
+  { id: 'cortes', label: 'Cortes y Reportes', icon: ChartBar, adminOnly: true },
   { id: 'empleados', label: 'Personal', icon: Users, adminOnly: true },
 ];
 
@@ -236,19 +236,21 @@ export function Shell({
                             <StockBadge existencias={item.Existencias} />
                           </div>
                         ))}
-                        <div style={{ padding: 10 }}>
-                          <button
-                            type="button"
-                            className="btn"
-                            style={{ width: '100%' }}
-                            onClick={() => {
-                              setAlertsOpen(false);
-                              onCambiarVista('inventario');
-                            }}
-                          >
-                            Ir a Inventario
-                          </button>
-                        </div>
+                        {isAdmin && (
+                          <div style={{ padding: 10 }}>
+                            <button
+                              type="button"
+                              className="btn"
+                              style={{ width: '100%' }}
+                              onClick={() => {
+                                setAlertsOpen(false);
+                                onCambiarVista('inventario');
+                              }}
+                            >
+                              Ir a Inventario
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </motion.div>
