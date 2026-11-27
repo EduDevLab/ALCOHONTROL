@@ -334,8 +334,16 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
               No hay empleados que coincidan con el filtro seleccionado.
             </div>
           ) : (
-            <div className="scroll-area" style={{ flex: 1 }}>
-              <table className="clean-table">
+            <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
+              <table className="clean-table is-fixed">
+                <colgroup>
+                  <col style={{ width: '26%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '17%' }} />
+                  <col style={{ width: '18%' }} />
+                  <col />
+                  <col style={{ width: 100 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Empleado</th>
