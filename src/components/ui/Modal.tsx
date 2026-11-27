@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from '@phosphor-icons/react';
 
@@ -34,7 +35,7 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, disableClose, onClose]);
 
-  return (
+  const modalTree = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -109,4 +110,10 @@ export function Modal({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') {
+    return modalTree;
+  }
+
+  return createPortal(modalTree, document.body);
 }

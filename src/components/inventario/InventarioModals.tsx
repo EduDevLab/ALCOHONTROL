@@ -403,8 +403,8 @@ export function InventarioModals({
                 {(deleteTarget.relatedCount ?? 0) > 0 && (
                   <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
                     Aviso: tiene <strong className="num-tabular">{deleteTarget.relatedCount}</strong>{' '}
-                    {deleteTarget.relatedCount === 1 ? 'producto asociado' : 'productos asociados'}. La base de datos
-                    impedirá eliminarla mientras sigan vinculados.
+                    {deleteTarget.relatedCount === 1 ? 'producto asociado' : 'productos asociados'}. No se puede
+                    eliminar mientras sigan vinculados.
                   </div>
                 )}
               </div>

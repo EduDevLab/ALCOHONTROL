@@ -276,40 +276,36 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(0, 38%)', gap: 20, flex: 1, minHeight: 0 }}>
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div className="scroll-area" style={{ flex: 1, paddingRight: 4 }}>
-              <AnimatePresence mode="wait">
-                {productosFiltrados.length === 0 ? (
-                  <motion.div
-                    key={`empty-${categoriaActiva}`}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18, ease: EASE_OUT }}
-                    style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}
-                  >
-                    No se encontraron productos con ese filtro.
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={categoriaActiva}
-                    className="pos-products-grid"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
-                  >
-                    {productosFiltrados.map((p) => (
-                      <PosProductCard
-                        key={p.IdProducto}
-                        producto={p}
-                        enCarrito={cart.find((i) => i.IdProducto === p.IdProducto)?.Cantidad ?? 0}
-                        onAdd={agregarCantidad}
-                        onSubtractOne={(id) => cambiarCantidad(id, -1)}
-                      />
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+            <div className="scroll-area" style={{ flex: 1, paddingRight: 4, scrollbarGutter: 'stable' }}>
+              {productosFiltrados.length === 0 ? (
+                <motion.div
+                  key={`empty-${categoriaActiva}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT }}
+                  style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}
+                >
+                  No se encontraron productos con ese filtro.
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={categoriaActiva}
+                  className="pos-products-grid"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT }}
+                >
+                  {productosFiltrados.map((p) => (
+                    <PosProductCard
+                      key={p.IdProducto}
+                      producto={p}
+                      enCarrito={cart.find((i) => i.IdProducto === p.IdProducto)?.Cantidad ?? 0}
+                      onAdd={agregarCantidad}
+                      onSubtractOne={(id) => cambiarCantidad(id, -1)}
+                    />
+                  ))}
+                </motion.div>
+              )}
             </div>
           </section>
 

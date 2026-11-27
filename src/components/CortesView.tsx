@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CortesBreakdownCard } from './cortes/CortesBreakdownCard.tsx';
-import { CortesTicketModal } from './cortes/CortesTicketModal.tsx';
+import { CortesTicketModal, type TicketChangesPayload } from './cortes/CortesTicketModal.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
 import { api } from '../services/api.ts';
@@ -126,47 +126,56 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
     }
   };
 
-  const handleUpdateHeader = async (
-    idVenta: number,
-    payload: { IdEmpleado: number; FechaVenta: string },
-  ) => {
-    const res = await api.ventas.actualizar(idVenta, payload);
-    setSelectedVenta(res.venta);
-    setReloadTick((t) => t + 1);
-    setFeedback({ type: 'success', text: `Datos del ticket #${idVenta} actualizados.` });
-  };
+  const handleSaveTicketChanges = async ({
+    idVenta,
+    header,
+    itemUpdates,
+    itemDeletes,
+  }: TicketChangesPayload) => {
+    let latestVenta: VentaResumen | null = selectedVenta;
+    let latestItems: DetalleVentaItem[] = detalleItems;
+    let ventaEliminada = false;
 
-  const handleUpdateItemQty = async (idVenta: number, idDetalle: number, cantidad: number) => {
-    const res = await api.ventas.actualizarDetalle(idVenta, idDetalle, { Cantidad: cantidad });
-    setSelectedVenta(res.venta);
-    setDetalleItems(res.items);
-    setReloadTick((t) => t + 1);
-    onStockChanged();
-    setFeedback({
-      type: 'success',
-      text: `Ticket #${idVenta} actualizado y stock ajustado automáticamente.`,
-    });
-  };
+    try {
+      if (header) {
+        const headerRes = await api.ventas.actualizar(idVenta, header);
+        latestVenta = headerRes.venta;
+      }
 
-  const handleDeleteItem = async (idVenta: number, idDetalle: number) => {
-    const res = await api.ventas.eliminarDetalle(idVenta, idDetalle);
-    if (res.ventaEliminada) {
-      setSelectedVenta(null);
-      setDetalleItems([]);
-      setFeedback({
-        type: 'success',
-        text: `Ticket #${idVenta} eliminado y stock devuelto al inventario.`,
-      });
-    } else {
-      setSelectedVenta(res.venta);
-      setDetalleItems(res.items);
-      setFeedback({
-        type: 'success',
-        text: `Partida devuelta del ticket #${idVenta} y stock restaurado.`,
-      });
+      for (const upd of itemUpdates) {
+        const updRes = await api.ventas.actualizarDetalle(idVenta, upd.idDetalle, {
+          Cantidad: upd.cantidad,
+        });
+        latestVenta = updRes.venta;
+        latestItems = updRes.items;
+      }
+
+      for (const idDetalle of itemDeletes) {
+        const delRes = await api.ventas.eliminarDetalle(idVenta, idDetalle);
+        ventaEliminada = delRes.ventaEliminada;
+        latestVenta = delRes.venta;
+        latestItems = delRes.items;
+      }
+
+      if (ventaEliminada) {
+        setSelectedVenta(null);
+        setDetalleItems([]);
+        setFeedback({
+          type: 'success',
+          text: `Ticket #${idVenta} cancelado tras devolver todas sus partidas.`,
+        });
+      } else {
+        setSelectedVenta(latestVenta);
+        setDetalleItems(latestItems);
+        setFeedback({
+          type: 'success',
+          text: `Cambios del ticket #${idVenta} guardados correctamente.`,
+        });
+      }
+    } finally {
+      setReloadTick((t) => t + 1);
+      onStockChanged();
     }
-    setReloadTick((t) => t + 1);
-    onStockChanged();
   };
 
   const confirmarCancelacion = async () => {
@@ -539,10 +548,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
         empleados={empleados}
         loading={detalleLoading}
         onClose={() => setSelectedVenta(null)}
-        onUpdateHeader={handleUpdateHeader}
-        onUpdateItemQty={handleUpdateItemQty}
-        onDeleteItem={handleDeleteItem}
-        onRequestCancelVenta={(venta) => setCancelTarget(venta)}
+        onSaveChanges={handleSaveTicketChanges}
       />
 
       <Modal
@@ -579,8 +585,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                 <strong className="num-tabular">{formatCurrency(cancelTarget.TotalVenta)}</strong>?
                 <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
                   Se devolverán automáticamente{' '}
-                  <strong className="num-tabular">{cancelTarget.TotalArticulosVendidos}</strong> unidades al inventario
-                  mediante SQL Server.
+                  <strong className="num-tabular">{cancelTarget.TotalArticulosVendidos}</strong> unidades al inventario.
                 </div>
               </div>
             </div>

@@ -349,6 +349,7 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
                 <tbody>
                   {filtrados.map((emp) => {
                     const isAdmin = esAdministrador(emp.Puesto);
+                    const isLastAdmin = isAdmin && counts.admin <= 1;
                     const stats = metricasPorEmpleado.get(emp.IdEmpleado);
                     const totalVentas = stats?.TotalVentas ?? 0;
                     const totalArticulos = stats?.TotalArticulosVendidos ?? 0;
@@ -427,9 +428,16 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
                             <button
                               type="button"
                               className="btn-circle"
-                              style={{ width: 28, height: 28, color: 'var(--status-danger)' }}
+                              style={{
+                                width: 28,
+                                height: 28,
+                                color: 'var(--status-danger)',
+                                opacity: isLastAdmin ? 0.35 : 1,
+                                cursor: isLastAdmin ? 'not-allowed' : 'pointer',
+                              }}
+                              disabled={isLastAdmin}
                               onClick={() => setDeleteTarget(emp)}
-                              title="Eliminar empleado"
+                              title={isLastAdmin ? 'No puedes eliminar al único administrador' : 'Eliminar empleado'}
                               aria-label={`Eliminar ${emp.Nombre}`}
                             >
                               <Trash size={13} />
@@ -474,15 +482,31 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
             <label htmlFor="emp-puesto" style={FIELD_LABEL_STYLE}>
               Puesto
             </label>
-            <select
-              id="emp-puesto"
-              className="select"
-              value={form.Puesto}
-              onChange={(e) => setForm((p) => ({ ...p, Puesto: e.target.value }))}
-            >
-              <option value="Cajero">Cajero</option>
-              <option value="Administrador">Administrador</option>
-            </select>
+            {(() => {
+              const editingLastAdmin =
+                Boolean(form.id) &&
+                counts.admin <= 1 &&
+                esAdministrador(empleados.find((e) => e.IdEmpleado === form.id)?.Puesto ?? '');
+              return (
+                <>
+                  <select
+                    id="emp-puesto"
+                    className="select"
+                    disabled={editingLastAdmin}
+                    value={form.Puesto}
+                    onChange={(e) => setForm((p) => ({ ...p, Puesto: e.target.value }))}
+                  >
+                    <option value="Cajero">Cajero</option>
+                    <option value="Administrador">Administrador</option>
+                  </select>
+                  {editingLastAdmin && (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                      No puedes cambiar el puesto del único administrador.
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div>
@@ -550,9 +574,9 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
                 ¿Seguro que deseas eliminar a <strong>{deleteTarget.Nombre}</strong>? Esta acción no se puede deshacer.
                 {(deleteTargetStats?.TotalVentas ?? 0) > 0 && (
                   <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Aviso: tiene <strong className="num-tabular">{deleteTargetStats?.TotalVentas}</strong>{' '}
-                    {deleteTargetStats?.TotalVentas === 1 ? 'venta registrada' : 'ventas registradas'}. La base de
-                    datos impedirá eliminarlo para proteger el historial de cortes.
+                    Aviso: este empleado tiene <strong className="num-tabular">{deleteTargetStats?.TotalVentas}</strong>{' '}
+                    {deleteTargetStats?.TotalVentas === 1 ? 'venta registrada' : 'ventas registradas'}, por lo que no
+                    puede eliminarse para conservar el historial de cortes.
                   </div>
                 )}
               </div>

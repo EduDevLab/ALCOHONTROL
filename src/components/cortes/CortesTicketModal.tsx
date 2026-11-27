@@ -1,8 +1,15 @@
 import { useState } from 'react';
-import { Check, Minus, PencilSimple, Plus, Printer, Trash, WarningCircle } from '@phosphor-icons/react';
+import { Check, Minus, PencilSimple, Plus, Printer, WarningCircle } from '@phosphor-icons/react';
 import { Modal } from '../ui/Modal.tsx';
 import type { DetalleVentaItem, Empleado, VentaResumen } from '../../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort } from '../../utils/format.ts';
+
+export interface TicketChangesPayload {
+  idVenta: number;
+  header?: { IdEmpleado: number; FechaVenta: string };
+  itemUpdates: Array<{ idDetalle: number; cantidad: number }>;
+  itemDeletes: number[];
+}
 
 interface CortesTicketModalProps {
   venta: VentaResumen | null;
@@ -10,10 +17,7 @@ interface CortesTicketModalProps {
   empleados: Empleado[];
   loading: boolean;
   onClose: () => void;
-  onUpdateHeader: (idVenta: number, payload: { IdEmpleado: number; FechaVenta: string }) => Promise<void>;
-  onUpdateItemQty: (idVenta: number, idDetalle: number, cantidad: number) => Promise<void>;
-  onDeleteItem: (idVenta: number, idDetalle: number) => Promise<void>;
-  onRequestCancelVenta: (venta: VentaResumen) => void;
+  onSaveChanges: (payload: TicketChangesPayload) => Promise<void>;
 }
 
 export function CortesTicketModal({
@@ -22,71 +26,69 @@ export function CortesTicketModal({
   empleados,
   loading,
   onClose,
-  onUpdateHeader,
-  onUpdateItemQty,
-  onDeleteItem,
-  onRequestCancelVenta,
+  onSaveChanges,
 }: CortesTicketModalProps) {
-  const [editMode, setEditMode] = useState(false);
-  const [empId, setEmpId] = useState<number>(() => venta?.IdEmpleado ?? empleados[0]?.IdEmpleado ?? 1);
-  const [fechaEdit, setFechaEdit] = useState<string>(() =>
-    venta?.FechaVenta ? String(venta.FechaVenta).slice(0, 10) : '',
-  );
-  const [draftQtys, setDraftQtys] = useState<Record<number, number>>({});
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const origEmpId = venta?.IdEmpleado ?? empleados[0]?.IdEmpleado ?? 1;
+  const origFecha = venta?.FechaVenta ? String(venta.FechaVenta).slice(0, 10) : '';
 
-  const isBusy = busyKey !== null;
+  const [editMode, setEditMode] = useState(false);
+  const [empId, setEmpId] = useState<number>(() => origEmpId);
+  const [fechaEdit, setFechaEdit] = useState<string>(() => origFecha);
+  const [draftQtys, setDraftQtys] = useState<Record<number, number>>({});
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const getDraftQty = (item: DetalleVentaItem) => draftQtys[item.IdDetalle] ?? item.Cantidad;
 
   const setDraftQty = (idDetalle: number, next: number) => {
-    setDraftQtys((prev) => ({ ...prev, [idDetalle]: Math.max(1, next) }));
+    setDraftQtys((prev) => ({ ...prev, [idDetalle]: Math.max(0, next) }));
   };
 
-  const handleSaveHeader = async () => {
-    if (!venta || isBusy || !fechaEdit) return;
-    setModalError(null);
-    setBusyKey('header');
-    try {
-      await onUpdateHeader(venta.IdVenta, { IdEmpleado: empId, FechaVenta: fechaEdit });
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'No se pudo actualizar la venta.');
-    } finally {
-      setBusyKey(null);
+  const headerChanged = empId !== origEmpId || fechaEdit !== origFecha;
+  const itemUpdates: Array<{ idDetalle: number; cantidad: number }> = [];
+  const itemDeletes: number[] = [];
+
+  for (const item of items) {
+    const qty = getDraftQty(item);
+    if (qty !== item.Cantidad) {
+      if (qty === 0) {
+        itemDeletes.push(item.IdDetalle);
+      } else {
+        itemUpdates.push({ idDetalle: item.IdDetalle, cantidad: qty });
+      }
     }
+  }
+
+  const hasChanges = headerChanged || itemUpdates.length > 0 || itemDeletes.length > 0;
+  const previewTotal = editMode
+    ? items.reduce((acc, item) => acc + getDraftQty(item) * Number(item.PrecioUnitario), 0)
+    : Number(venta?.TotalVenta ?? 0);
+
+  const handleCancelEdit = () => {
+    setEmpId(origEmpId);
+    setFechaEdit(origFecha);
+    setDraftQtys({});
+    setModalError(null);
+    setEditMode(false);
   };
 
-  const handleApplyItemQty = async (item: DetalleVentaItem) => {
-    if (!venta || isBusy) return;
-    const nextQty = getDraftQty(item);
-    if (nextQty === item.Cantidad) return;
+  const handleSaveAll = async () => {
+    if (!venta || saving || !hasChanges || !fechaEdit) return;
     setModalError(null);
-    setBusyKey(`item-${item.IdDetalle}`);
+    setSaving(true);
     try {
-      await onUpdateItemQty(venta.IdVenta, item.IdDetalle, nextQty);
-      setDraftQtys((prev) => {
-        const copy = { ...prev };
-        delete copy[item.IdDetalle];
-        return copy;
+      await onSaveChanges({
+        idVenta: venta.IdVenta,
+        header: headerChanged ? { IdEmpleado: empId, FechaVenta: fechaEdit } : undefined,
+        itemUpdates,
+        itemDeletes,
       });
+      setDraftQtys({});
+      setEditMode(false);
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'No se pudo ajustar la cantidad.');
+      setModalError(err instanceof Error ? err.message : 'No se pudieron guardar los cambios.');
     } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const handleRemoveItem = async (item: DetalleVentaItem) => {
-    if (!venta || isBusy) return;
-    setModalError(null);
-    setBusyKey(`del-${item.IdDetalle}`);
-    try {
-      await onDeleteItem(venta.IdVenta, item.IdDetalle);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'No se pudo devolver la partida.');
-    } finally {
-      setBusyKey(null);
+      setSaving(false);
     }
   };
 
@@ -97,7 +99,7 @@ export function CortesTicketModal({
       eyebrow="Alcohontrol · Expendio Pacífico"
       title={venta ? `Ticket de Venta #${venta.IdVenta}` : 'Ticket de Venta'}
       subtitle={venta ? `Tamazula, Guasave · ${formatDateShort(venta.FechaVenta)}` : undefined}
-      disableClose={isBusy}
+      disableClose={saving}
       width={480}
     >
       {venta && (
@@ -105,8 +107,8 @@ export function CortesTicketModal({
           {editMode ? (
             <div
               style={{
-                display: 'flex',
-                flexDirection: 'column',
+                display: 'grid',
+                gridTemplateColumns: '1.2fr 1fr',
                 gap: 8,
                 padding: '10px 12px',
                 borderRadius: 'var(--radius-xl)',
@@ -114,11 +116,18 @@ export function CortesTicketModal({
                 border: '1px solid rgba(229, 169, 59, 0.35)',
               }}
             >
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr auto', gap: 8, alignItems: 'center' }}>
+              <div>
+                <label
+                  htmlFor="ticket-edit-cajero"
+                  style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}
+                >
+                  Cajero
+                </label>
                 <select
-                  aria-label="Cajero del ticket"
+                  id="ticket-edit-cajero"
                   className="select"
                   style={{ height: 34, fontSize: 12 }}
+                  disabled={saving}
                   value={empId}
                   onChange={(e) => setEmpId(Number(e.target.value))}
                 >
@@ -128,23 +137,23 @@ export function CortesTicketModal({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="ticket-edit-fecha"
+                  style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}
+                >
+                  Fecha
+                </label>
                 <input
+                  id="ticket-edit-fecha"
                   type="date"
-                  aria-label="Fecha del ticket"
                   className="input num-tabular"
                   style={{ height: 34, fontSize: 12, padding: '0 10px' }}
+                  disabled={saving}
                   value={fechaEdit}
                   onChange={(e) => setFechaEdit(e.target.value)}
                 />
-                <button
-                  type="button"
-                  className="btn btn-pill btn-gold"
-                  style={{ height: 34, fontSize: 12 }}
-                  disabled={isBusy || !fechaEdit}
-                  onClick={() => void handleSaveHeader()}
-                >
-                  {busyKey === 'header' ? '…' : 'Guardar'}
-                </button>
               </div>
             </div>
           ) : (
@@ -209,8 +218,7 @@ export function CortesTicketModal({
             ) : (
               items.map((item) => {
                 const draftQty = getDraftQty(item);
-                const changed = draftQty !== item.Cantidad;
-                const itemBusy = busyKey === `item-${item.IdDetalle}` || busyKey === `del-${item.IdDetalle}`;
+                const removed = editMode && draftQty === 0;
 
                 return (
                   <div
@@ -221,6 +229,7 @@ export function CortesTicketModal({
                       alignItems: 'center',
                       gap: 10,
                       fontSize: 13,
+                      opacity: removed ? 0.48 : 1,
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
@@ -228,64 +237,53 @@ export function CortesTicketModal({
                         className="num-tabular"
                         style={{ color: 'var(--accent-gold)', fontWeight: 600, marginRight: 6 }}
                       >
-                        {item.Cantidad}x
+                        {editMode ? draftQty : item.Cantidad}x
                       </span>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{item.Producto}</span>
+                      <span
+                        style={{
+                          color: 'var(--text-primary)',
+                          fontWeight: 500,
+                          textDecoration: removed ? 'line-through' : 'none',
+                        }}
+                      >
+                        {item.Producto}
+                      </span>
                       <span className="num-tabular" style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 6 }}>
                         ({formatCurrency(item.PrecioUnitario)})
                       </span>
                     </div>
 
                     {editMode ? (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          className="btn-circle"
-                          style={{ width: 26, height: 26 }}
-                          disabled={isBusy || draftQty <= 1}
-                          onClick={() => setDraftQty(item.IdDetalle, draftQty - 1)}
-                          aria-label={`Restar ${item.Producto}`}
-                        >
-                          <Minus size={11} />
-                        </button>
-                        <span className="num-tabular" style={{ minWidth: 22, textAlign: 'center', fontWeight: 600 }}>
-                          {draftQty}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn-circle"
-                          style={{ width: 26, height: 26 }}
-                          disabled={isBusy}
-                          onClick={() => setDraftQty(item.IdDetalle, draftQty + 1)}
-                          aria-label={`Sumar ${item.Producto}`}
-                        >
-                          <Plus size={11} />
-                        </button>
-
-                        {changed && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           <button
                             type="button"
-                            className="btn btn-pill btn-gold"
-                            style={{ height: 26, padding: '0 9px', fontSize: 11 }}
-                            disabled={itemBusy}
-                            onClick={() => void handleApplyItemQty(item)}
+                            className="btn-circle"
+                            style={{ width: 26, height: 26 }}
+                            disabled={saving || draftQty <= 0}
+                            onClick={() => setDraftQty(item.IdDetalle, draftQty - 1)}
+                            aria-label={`Restar ${item.Producto}`}
                           >
-                            <Check size={11} weight="bold" />
-                            Aplicar
+                            <Minus size={11} />
                           </button>
-                        )}
+                          <span className="num-tabular" style={{ minWidth: 22, textAlign: 'center', fontWeight: 600 }}>
+                            {draftQty}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-circle"
+                            style={{ width: 26, height: 26 }}
+                            disabled={saving}
+                            onClick={() => setDraftQty(item.IdDetalle, draftQty + 1)}
+                            aria-label={`Sumar ${item.Producto}`}
+                          >
+                            <Plus size={11} />
+                          </button>
+                        </div>
 
-                        <button
-                          type="button"
-                          className="btn-circle"
-                          style={{ width: 26, height: 26, color: 'var(--status-danger)' }}
-                          disabled={isBusy}
-                          onClick={() => void handleRemoveItem(item)}
-                          title="Devolver partida al inventario"
-                          aria-label={`Devolver ${item.Producto}`}
-                        >
-                          <Trash size={12} />
-                        </button>
+                        <span className="num-tabular" style={{ minWidth: 66, textAlign: 'right', fontWeight: 600 }}>
+                          {removed ? 'Devuelto' : formatCurrency(draftQty * Number(item.PrecioUnitario))}
+                        </span>
                       </div>
                     ) : (
                       <span className="num-tabular" style={{ fontWeight: 600, flexShrink: 0 }}>
@@ -304,48 +302,50 @@ export function CortesTicketModal({
               <div style={{ fontSize: 14, fontWeight: 500 }}>Total del ticket</div>
             </div>
             <div className="hero-metric" style={{ fontSize: 28, fontWeight: 600, color: 'var(--accent-gold)' }}>
-              {formatCurrency(venta.TotalVenta)}
+              {formatCurrency(previewTotal)}
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-pill"
-              style={{ color: 'var(--status-danger)' }}
-              disabled={isBusy}
-              onClick={() => onRequestCancelVenta(venta)}
-            >
-              <Trash size={14} />
-              Cancelar venta
-            </button>
-
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          {editMode ? (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 10 }}>
+              <button type="button" className="btn btn-pill" disabled={saving} onClick={handleCancelEdit}>
+                Cancelar
+              </button>
               <button
                 type="button"
-                className={`btn btn-pill ${editMode ? 'btn-gold' : ''}`}
-                disabled={isBusy || loading}
+                className="btn btn-pill btn-gold"
+                disabled={saving || !hasChanges || !fechaEdit}
+                onClick={() => void handleSaveAll()}
+              >
+                <Check size={14} weight="bold" />
+                {saving ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-pill"
+                disabled={loading}
                 onClick={() => {
                   setModalError(null);
-                  setEditMode((v) => !v);
+                  setEditMode(true);
                 }}
               >
                 <PencilSimple size={14} />
-                {editMode ? 'Listo' : 'Editar ticket'}
+                Editar ticket
               </button>
 
-              {!editMode && (
-                <button type="button" className="btn btn-pill btn-gold" disabled={isBusy} onClick={() => window.print()}>
-                  <Printer size={14} weight="bold" />
-                  Imprimir
-                </button>
-              )}
+              <button type="button" className="btn btn-pill btn-gold" onClick={() => window.print()}>
+                <Printer size={14} weight="bold" />
+                Imprimir
+              </button>
 
-              <button type="button" className="btn btn-pill" disabled={isBusy} onClick={onClose}>
+              <button type="button" className="btn btn-pill" onClick={onClose}>
                 Cerrar
               </button>
             </div>
-          </div>
+          )}
         </>
       )}
     </Modal>

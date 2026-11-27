@@ -6,6 +6,10 @@ export const catalogosRouter = Router();
 
 const PHONE_REGEX = /^\d{10}$/;
 
+function isAdminRole(puesto: unknown): boolean {
+  return typeof puesto === 'string' && puesto.trim().toLowerCase().includes('admin');
+}
+
 // ============================================================================
 // PRODUCTOS
 // ============================================================================
@@ -540,13 +544,21 @@ catalogosRouter.put('/empleados/:id', async (req, res) => {
   }
   try {
     const pool = await getPool();
-    const existing = await pool
+    const allRes = await pool
       .request()
       .input('Accion', sql.Int, 2)
-      .input('IdEmpleado', sql.Int, id)
+      .input('IdEmpleado', sql.Int, null)
       .execute('dbo.PA_CRUD_Empleados');
-    if (existing.recordset.length === 0) {
+    const allEmps = allRes.recordset as Array<{ IdEmpleado: number; Puesto: string }>;
+    const existing = allEmps.find((e) => Number(e.IdEmpleado) === id);
+    if (!existing) {
       res.status(404).json({ error: 'Empleado no encontrado.' });
+      return;
+    }
+
+    const adminCount = allEmps.filter((e) => isAdminRole(e.Puesto)).length;
+    if (isAdminRole(existing.Puesto) && Puesto !== undefined && !isAdminRole(Puesto) && adminCount <= 1) {
+      res.status(400).json({ error: 'Debe existir al menos un administrador activo en el sistema.' });
       return;
     }
 
@@ -572,6 +584,24 @@ catalogosRouter.delete('/empleados/:id', async (req, res) => {
   }
   try {
     const pool = await getPool();
+    const allRes = await pool
+      .request()
+      .input('Accion', sql.Int, 2)
+      .input('IdEmpleado', sql.Int, null)
+      .execute('dbo.PA_CRUD_Empleados');
+    const allEmps = allRes.recordset as Array<{ IdEmpleado: number; Puesto: string }>;
+    const target = allEmps.find((e) => Number(e.IdEmpleado) === id);
+    if (!target) {
+      res.status(404).json({ error: 'Empleado no encontrado.' });
+      return;
+    }
+
+    const adminCount = allEmps.filter((e) => isAdminRole(e.Puesto)).length;
+    if (isAdminRole(target.Puesto) && adminCount <= 1) {
+      res.status(400).json({ error: 'No puedes eliminar al único administrador del sistema.' });
+      return;
+    }
+
     const result = await pool
       .request()
       .input('Accion', sql.Int, 3)
