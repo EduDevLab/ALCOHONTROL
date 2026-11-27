@@ -329,136 +329,147 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
             </span>
           </div>
 
-          {filtrados.length === 0 ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-              No hay empleados que coincidan con el filtro seleccionado.
-            </div>
-          ) : (
-            <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
-              <table className="clean-table is-fixed">
-                <colgroup>
-                  <col style={{ width: '26%' }} />
-                  <col style={{ width: '15%' }} />
-                  <col style={{ width: '17%' }} />
-                  <col style={{ width: '18%' }} />
-                  <col />
-                  <col style={{ width: 100 }} />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>Empleado</th>
-                    <th>Puesto</th>
-                    <th>Teléfono</th>
-                    <th>Ventas acumuladas</th>
-                    <th>Total histórico</th>
-                    <th style={{ textAlign: 'right', width: 100 }}>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtrados.map((emp) => {
-                    const isAdmin = esAdministrador(emp.Puesto);
-                    const isLastAdmin = isAdmin && counts.admin <= 1;
-                    const stats = metricasPorEmpleado.get(emp.IdEmpleado);
-                    const totalVentas = stats?.TotalVentas ?? 0;
-                    const totalArticulos = stats?.TotalArticulosVendidos ?? 0;
-                    const montoTotal = stats?.MontoTotalVendido ?? 0;
-
-                    return (
-                      <tr key={emp.IdEmpleado} className="inv-row">
-                        <td>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontWeight: 500 }}>
-                            <span
-                              style={{
-                                width: 30,
-                                height: 30,
-                                borderRadius: 10,
-                                background: 'var(--bg-elevated)',
-                                border: '1px solid var(--border-subtle)',
-                                color: 'var(--accent-gold)',
-                                fontSize: 11,
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              {getInitials(emp.Nombre)}
-                            </span>
-                            {emp.Nombre}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={`badge ${isAdmin ? 'badge-gold' : 'badge-neutral'}`}>
-                            {emp.Puesto}
-                          </span>
-                        </td>
-                        <td className="num-tabular" style={{ color: 'var(--text-secondary)' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                            <Phone size={13} color="var(--text-muted)" />
-                            {emp.Telefono}
-                          </span>
-                        </td>
-                        <td className="num-tabular" style={{ color: totalVentas > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                          {totalVentas > 0
-                            ? `${totalVentas} ${totalVentas === 1 ? 'venta' : 'ventas'} · ${totalArticulos} uds`
-                            : 'Sin ventas'}
-                        </td>
-                        <td
-                          className="num-tabular"
-                          style={{
-                            fontWeight: 600,
-                            color: montoTotal > 0 ? 'var(--accent-gold)' : 'var(--text-muted)',
-                          }}
-                        >
-                          {formatCurrency(montoTotal)}
-                        </td>
-                        <td style={{ textAlign: 'right', width: 100 }}>
-                          <div className="inv-row-actions">
-                            <button
-                              type="button"
-                              className="btn-circle"
-                              style={{ width: 28, height: 28 }}
-                              onClick={() => {
-                                setFeedback(null);
-                                setForm({
-                                  open: true,
-                                  id: emp.IdEmpleado,
-                                  Nombre: emp.Nombre,
-                                  Puesto: emp.Puesto,
-                                  Telefono: emp.Telefono,
-                                });
-                              }}
-                              title="Editar empleado"
-                              aria-label={`Editar ${emp.Nombre}`}
-                            >
-                              <PencilSimple size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-circle"
-                              style={{
-                                width: 28,
-                                height: 28,
-                                color: 'var(--status-danger)',
-                                opacity: isLastAdmin ? 0.35 : 1,
-                                cursor: isLastAdmin ? 'not-allowed' : 'pointer',
-                              }}
-                              disabled={isLastAdmin}
-                              onClick={() => setDeleteTarget(emp)}
-                              title={isLastAdmin ? 'No puedes eliminar al único administrador' : 'Eliminar empleado'}
-                              aria-label={`Eliminar ${emp.Nombre}`}
-                            >
-                              <Trash size={13} />
-                            </button>
-                          </div>
-                        </td>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={roleFilter}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+            >
+              {filtrados.length === 0 ? (
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                  No hay empleados que coincidan con el filtro seleccionado.
+                </div>
+              ) : (
+                <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
+                  <table className="clean-table is-fixed">
+                    <colgroup>
+                      <col style={{ width: '26%' }} />
+                      <col style={{ width: '15%' }} />
+                      <col style={{ width: '17%' }} />
+                      <col style={{ width: '18%' }} />
+                      <col />
+                      <col style={{ width: 100 }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th>Empleado</th>
+                        <th>Puesto</th>
+                        <th>Teléfono</th>
+                        <th>Ventas acumuladas</th>
+                        <th>Total histórico</th>
+                        <th style={{ textAlign: 'right', width: 100 }}>Acciones</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                    </thead>
+                    <tbody>
+                      {filtrados.map((emp) => {
+                        const isAdmin = esAdministrador(emp.Puesto);
+                        const isLastAdmin = isAdmin && counts.admin <= 1;
+                        const stats = metricasPorEmpleado.get(emp.IdEmpleado);
+                        const totalVentas = stats?.TotalVentas ?? 0;
+                        const totalArticulos = stats?.TotalArticulosVendidos ?? 0;
+                        const montoTotal = stats?.MontoTotalVendido ?? 0;
+
+                        return (
+                          <tr key={emp.IdEmpleado} className="inv-row">
+                            <td>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontWeight: 500 }}>
+                                <span
+                                  style={{
+                                    width: 30,
+                                    height: 30,
+                                    borderRadius: 10,
+                                    background: 'var(--bg-elevated)',
+                                    border: '1px solid var(--border-subtle)',
+                                    color: 'var(--accent-gold)',
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  {getInitials(emp.Nombre)}
+                                </span>
+                                {emp.Nombre}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`badge ${isAdmin ? 'badge-gold' : 'badge-neutral'}`}>
+                                {emp.Puesto}
+                              </span>
+                            </td>
+                            <td className="num-tabular" style={{ color: 'var(--text-secondary)' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <Phone size={13} color="var(--text-muted)" />
+                                {emp.Telefono}
+                              </span>
+                            </td>
+                            <td className="num-tabular" style={{ color: totalVentas > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                              {totalVentas > 0
+                                ? `${totalVentas} ${totalVentas === 1 ? 'venta' : 'ventas'} · ${totalArticulos} uds`
+                                : 'Sin ventas'}
+                            </td>
+                            <td
+                              className="num-tabular"
+                              style={{
+                                fontWeight: 600,
+                                color: montoTotal > 0 ? 'var(--accent-gold)' : 'var(--text-muted)',
+                              }}
+                            >
+                              {formatCurrency(montoTotal)}
+                            </td>
+                            <td style={{ textAlign: 'right', width: 100 }}>
+                              <div className="inv-row-actions">
+                                <button
+                                  type="button"
+                                  className="btn-circle"
+                                  style={{ width: 28, height: 28 }}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setForm({
+                                      open: true,
+                                      id: emp.IdEmpleado,
+                                      Nombre: emp.Nombre,
+                                      Puesto: emp.Puesto,
+                                      Telefono: emp.Telefono,
+                                    });
+                                  }}
+                                  title="Editar empleado"
+                                  aria-label={`Editar ${emp.Nombre}`}
+                                >
+                                  <PencilSimple size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-circle"
+                                  style={{
+                                    width: 28,
+                                    height: 28,
+                                    color: 'var(--status-danger)',
+                                    opacity: isLastAdmin ? 0.35 : 1,
+                                    cursor: isLastAdmin ? 'not-allowed' : 'pointer',
+                                  }}
+                                  disabled={isLastAdmin}
+                                  onClick={() => setDeleteTarget(emp)}
+                                  title={isLastAdmin ? 'No puedes eliminar al único administrador' : 'Eliminar empleado'}
+                                  aria-label={`Eliminar ${emp.Nombre}`}
+                                >
+                                  <Trash size={13} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </motion.section>
       )}
 
