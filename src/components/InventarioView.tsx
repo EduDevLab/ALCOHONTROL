@@ -361,7 +361,12 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
           </div>
 
           {tab === 'productos' && (
-            <button type="button" className="btn btn-pill btn-gold" onClick={abrirNuevoProducto}>
+            <button
+              type="button"
+              className="btn btn-pill btn-gold"
+              style={{ width: 172, justifyContent: 'center' }}
+              onClick={abrirNuevoProducto}
+            >
               <Plus size={14} weight="bold" />
               Nuevo producto
             </button>
@@ -370,6 +375,7 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
             <button
               type="button"
               className="btn btn-pill btn-gold"
+              style={{ width: 172, justifyContent: 'center' }}
               onClick={() => {
                 setFeedback(null);
                 setCatForm({ open: true, Nombre: '' });
@@ -383,6 +389,7 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
             <button
               type="button"
               className="btn btn-pill btn-gold"
+              style={{ width: 172, justifyContent: 'center' }}
               onClick={() => {
                 setFeedback(null);
                 setProvForm({ open: true, Nombre: '', Telefono: '' });

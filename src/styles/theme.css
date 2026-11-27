@@ -1169,7 +1169,7 @@ body,
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1184,7 +1184,17 @@ body,
 
 .segmented-btn.is-active {
   color: var(--accent-gold-text);
-  font-weight: 600;
+}
+
+.clean-table.is-fixed {
+  table-layout: fixed;
+}
+
+.clean-table.is-fixed td,
+.clean-table.is-fixed th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .segmented-pill {

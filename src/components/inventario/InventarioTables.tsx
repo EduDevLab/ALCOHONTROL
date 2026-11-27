@@ -123,8 +123,17 @@ export function InventarioTables({
               No hay productos que coincidan con el filtro seleccionado.
             </div>
           ) : (
-            <div className="scroll-area" style={{ flex: 1 }}>
-              <table className="clean-table">
+            <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
+              <table className="clean-table is-fixed">
+                <colgroup>
+                  <col style={{ width: '21%' }} />
+                  <col style={{ width: '14%' }} />
+                  <col style={{ width: '15%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col />
+                  <col style={{ width: 164 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -208,8 +217,14 @@ export function InventarioTables({
               No hay categorías registradas todavía.
             </div>
           ) : (
-            <div className="scroll-area" style={{ flex: 1 }}>
-              <table className="clean-table">
+            <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
+              <table className="clean-table is-fixed">
+                <colgroup>
+                  <col style={{ width: 80 }} />
+                  <col style={{ width: '42%' }} />
+                  <col />
+                  <col style={{ width: 100 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th style={{ width: 80 }}>ID</th>
@@ -299,8 +314,14 @@ export function InventarioTables({
               No hay proveedores registrados todavía.
             </div>
           ) : (
-            <div className="scroll-area" style={{ flex: 1 }}>
-              <table className="clean-table">
+            <div className="scroll-area" style={{ flex: 1, scrollbarGutter: 'stable' }}>
+              <table className="clean-table is-fixed">
+                <colgroup>
+                  <col style={{ width: '34%' }} />
+                  <col style={{ width: '26%' }} />
+                  <col />
+                  <col style={{ width: 100 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Proveedor</th>
