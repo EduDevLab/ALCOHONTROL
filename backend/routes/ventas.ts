@@ -161,7 +161,12 @@ ventasRouter.post('/ventas', async (req, res) => {
       .request()
       .input('IdVenta', sql.Int, idVenta)
       .query(`
-        SELECT IdVenta, FechaVenta, Empleado, TotalArticulosVendidos, TotalVenta
+        SELECT
+          IdVenta,
+          FechaVenta,
+          Empleado,
+          TotalArticulosVendidos,
+          dbo.FN_TotalVenta(IdVenta) AS TotalVenta
         FROM dbo.Vista_Reporte_Ventas
         WHERE IdVenta = @IdVenta
       `);

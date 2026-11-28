@@ -49,7 +49,15 @@ reportesRouter.get('/reportes/productos', async (_req, res) => {
   try {
     const pool = await getPool();
     const result = await pool.request().query(`
-      SELECT IdProducto, Producto, Categoria, Proveedor, Precio, Existencias, ValorTotalInventario
+      SELECT
+        IdProducto,
+        Producto,
+        Categoria,
+        Proveedor,
+        Precio,
+        Existencias,
+        ValorTotalInventario,
+        dbo.FN_EstadoStock(Existencias) AS EstadoStock
       FROM dbo.Vista_Reporte_Productos
       ORDER BY IdProducto ASC
     `);
@@ -124,11 +132,9 @@ reportesRouter.get('/reportes/corte', async (req, res) => {
       .input('Desde', sql.Date, desde)
       .input('Hasta', sql.Date, hasta)
       .query(`
-        SELECT VR.IdVenta, VR.FechaVenta, V.IdEmpleado, VR.Empleado, VR.TotalArticulosVendidos, VR.TotalVenta
-        FROM dbo.Vista_Reporte_Ventas VR
-        INNER JOIN dbo.Ventas V ON VR.IdVenta = V.IdVenta
-        WHERE VR.FechaVenta >= @Desde AND VR.FechaVenta <= @Hasta
-        ORDER BY VR.FechaVenta DESC, VR.IdVenta DESC
+        SELECT IdVenta, FechaVenta, IdEmpleado, Empleado, TotalArticulosVendidos, TotalVenta
+        FROM dbo.FN_CorteVentasPorRango(@Desde, @Hasta)
+        ORDER BY FechaVenta DESC, IdVenta DESC
       `);
 
     const empleadosRes = await pool
@@ -136,20 +142,14 @@ reportesRouter.get('/reportes/corte', async (req, res) => {
       .input('Desde', sql.Date, desde)
       .input('Hasta', sql.Date, hasta)
       .query(`
-        SELECT
-          E.IdEmpleado,
-          E.Nombre AS Empleado,
-          E.Puesto,
-          COUNT(DISTINCT V.IdVenta) AS TotalVentas,
-          ISNULL(SUM(DV.Cantidad), 0) AS TotalArticulosVendidos,
-          ISNULL(SUM(DV.Cantidad * DV.PrecioUnitario), 0) AS MontoTotalVendido
-        FROM dbo.Ventas V
-        INNER JOIN dbo.Empleados E ON V.IdEmpleado = E.IdEmpleado
-        LEFT JOIN dbo.DetalleVenta DV ON V.IdVenta = DV.IdVenta
-        WHERE V.FechaVenta >= @Desde AND V.FechaVenta <= @Hasta
-        GROUP BY E.IdEmpleado, E.Nombre, E.Puesto
+        SELECT IdEmpleado, Empleado, Puesto, TotalVentas, TotalArticulosVendidos, MontoTotalVendido
+        FROM dbo.FN_RendimientoEmpleadosPorRango(@Desde, @Hasta)
         ORDER BY MontoTotalVendido DESC
       `);
+
+    const inventarioRes = await pool.request().query(`
+      SELECT dbo.FN_ValorInventarioTotal() AS ValorInventarioTotal
+    `);
 
     const categoriasRes = await pool
       .request()
@@ -185,6 +185,7 @@ reportesRouter.get('/reportes/corte', async (req, res) => {
         totalArticulos,
         ingresoTotal: Number(ingresoTotal.toFixed(2)),
         ticketPromedio,
+        valorInventarioTotal: Number(inventarioRes.recordset[0]?.ValorInventarioTotal ?? 0),
       },
       porEmpleado: empleadosRes.recordset,
       porCategoria: categoriasRes.recordset,

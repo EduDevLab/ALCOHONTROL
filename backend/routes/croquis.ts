@@ -74,7 +74,14 @@ async function readOrInitCroquis(): Promise<CroquisFile> {
 async function enrichCroquis(croquis: CroquisFile) {
   const pool = await getPool();
   const productosRes = await pool.request().query(`
-    SELECT IdProducto, Producto, Categoria, Proveedor, Precio, Existencias
+    SELECT
+      IdProducto,
+      Producto,
+      Categoria,
+      Proveedor,
+      Precio,
+      Existencias,
+      dbo.FN_EstadoStock(Existencias) AS EstadoStock
     FROM dbo.Vista_Reporte_Productos
     ORDER BY IdProducto ASC
   `);
@@ -90,8 +97,8 @@ async function enrichCroquis(croquis: CroquisFile) {
       .filter((p): p is NonNullable<typeof p> => Boolean(p))
       .map((p) => ({
         ...p,
-        stockBajo: Number(p.Existencias) <= 30 && Number(p.Existencias) > 0,
-        agotado: Number(p.Existencias) === 0,
+        stockBajo: p.EstadoStock === 'Stock bajo',
+        agotado: p.EstadoStock === 'Agotado',
       }));
 
     return {
