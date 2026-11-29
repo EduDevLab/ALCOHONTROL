@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import { esAdministrador, type Empleado, type VentaPorEmpleado } from '../types/alcohontrol.ts';
 import { formatCurrency } from '../utils/format.ts';
@@ -48,6 +49,7 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
   const [reporteEmpleados, setReporteEmpleados] = useState<VentaPorEmpleado[]>([]);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('todos');
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
@@ -278,11 +280,13 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
       </AnimatePresence>
 
       {loading ? (
-        <section className="surface-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {[0, 1, 2, 3].map((idx) => (
-            <div key={idx} className="skeleton" style={{ width: '100%', height: 46 }} />
-          ))}
-        </section>
+        showSkeleton ? (
+          <section className="surface-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="skeleton" style={{ width: '100%', height: 46 }} />
+            ))}
+          </section>
+        ) : null
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => void cargar()} />
       ) : (

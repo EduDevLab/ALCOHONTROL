@@ -17,6 +17,7 @@ import { PosProductCard } from './pos/PosProductCard.tsx';
 import { PosTicketModal, type MetodoPago, type PosCartItem } from './pos/PosTicketModal.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import type { Empleado, ReporteProducto } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
@@ -46,6 +47,7 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [ventaError, setVentaError] = useState<string | null>(null);
@@ -223,17 +225,19 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
       </div>
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(0, 38%)', gap: 20, flex: 1, minHeight: 0 }}>
-          <section className="surface-card pos-products-grid">
-            {[0, 1, 2, 3, 4, 5].map((idx) => (
-              <div key={idx} className="skeleton" style={{ width: '100%', height: 148 }} />
-            ))}
-          </section>
-          <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
-            <div className="skeleton" style={{ width: '100%', height: 220 }} />
-            <div className="skeleton" style={{ width: '100%', height: 96 }} />
-          </aside>
-        </div>
+        showSkeleton ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(0, 38%)', gap: 20, flex: 1, minHeight: 0 }}>
+            <section className="surface-card pos-products-grid">
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <div key={idx} className="skeleton" style={{ width: '100%', height: 148 }} />
+              ))}
+            </section>
+            <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
+              <div className="skeleton" style={{ width: '100%', height: 220 }} />
+              <div className="skeleton" style={{ width: '100%', height: 96 }} />
+            </aside>
+          </div>
+        ) : null
       ) : error ? (
         <ErrorCard message={error} onRetry={() => void cargarCatalogo()} />
       ) : (

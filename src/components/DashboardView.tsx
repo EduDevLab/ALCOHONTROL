@@ -4,6 +4,7 @@ import { InventoryValueCard } from './dashboard/InventoryValueCard.tsx';
 import { SalesTrendChart } from './dashboard/SalesTrendChart.tsx';
 import { StockHealthAside } from './dashboard/StockHealthAside.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import type { ProductoStockBajo, ReporteProducto, VentaResumen, VistaId } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
@@ -20,6 +21,7 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
   const [stockBajo, setStockBajo] = useState<ProductoStockBajo[]>([]);
   const [ventas, setVentas] = useState<VentaResumen[]>([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [error, setError] = useState<string | null>(null);
   const [todayIso] = useState(() => getTodayIso());
 
@@ -101,9 +103,10 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
         <h1 className="view-title">Resumen Operativo</h1>
       </div>
 
+      {loading && !showSkeleton ? null : (
       <div className="dashboard-grid">
         <div className="dashboard-left">
-          <SalesTrendChart ventas={ventas} todayIso={todayIso} loading={loading} />
+          <SalesTrendChart ventas={ventas} todayIso={todayIso} loading={showSkeleton} />
 
           <div className="dashboard-bottom-row">
             <motion.section
@@ -133,7 +136,7 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
                 </button>
               </div>
 
-              {loading ? (
+              {showSkeleton ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {[0, 1, 2, 3].map((idx) => (
                     <div key={idx} className="skeleton" style={{ width: '100%', height: 36 }} />
@@ -179,7 +182,7 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
               )}
             </motion.section>
 
-            <InventoryValueCard productos={productos} stockBajoCount={stockBajo.length} loading={loading} />
+            <InventoryValueCard productos={productos} stockBajoCount={stockBajo.length} loading={showSkeleton} />
           </div>
         </div>
 
@@ -187,10 +190,11 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
           productos={productos}
           stockBajo={filteredStockBajo}
           totalAlertas={stockBajo.length}
-          loading={loading}
+          loading={showSkeleton}
           onNavigateInventario={() => onNavigate('inventario')}
         />
       </div>
+      )}
     </div>
   );
 }

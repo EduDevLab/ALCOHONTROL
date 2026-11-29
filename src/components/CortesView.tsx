@@ -15,6 +15,7 @@ import { CortesTicketModal, type TicketChangesPayload } from './cortes/CortesTic
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import type { CorteVentas, DetalleVentaItem, Empleado, TipoCorte, VentaResumen } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
@@ -45,6 +46,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
   const [corte, setCorte] = useState<CorteVentas | null>(null);
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
 
@@ -338,25 +340,27 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
       </AnimatePresence>
 
       {loading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minHeight: 0 }}>
-          <section className="surface-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16 }}>
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="skeleton" style={{ width: '100%', height: 54 }} />
-            ))}
-          </section>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 58%) minmax(0, 42%)', gap: 20, flex: 1, minHeight: 0 }}>
-            <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {[0, 1, 2, 3, 4].map((idx) => (
-                <div key={idx} className="skeleton" style={{ width: '100%', height: 38 }} />
-              ))}
-            </section>
-            <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        showSkeleton ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minHeight: 0 }}>
+            <section className="surface-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16 }}>
               {[0, 1, 2, 3].map((idx) => (
-                <div key={idx} className="skeleton" style={{ width: '100%', height: 58 }} />
+                <div key={idx} className="skeleton" style={{ width: '100%', height: 54 }} />
               ))}
             </section>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 58%) minmax(0, 42%)', gap: 20, flex: 1, minHeight: 0 }}>
+              <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <div key={idx} className="skeleton" style={{ width: '100%', height: 38 }} />
+                ))}
+              </section>
+              <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="skeleton" style={{ width: '100%', height: 58 }} />
+                ))}
+              </section>
+            </div>
           </div>
-        </div>
+        ) : null
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => setReloadTick((t) => t + 1)} />
       ) : (

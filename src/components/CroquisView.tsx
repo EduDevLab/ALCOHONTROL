@@ -22,6 +22,7 @@ import {
   type ZoneResizeHandle,
 } from './croquis/croquisGeometry.ts';
 import { ErrorCard } from './ui/ErrorCard.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import type { ReporteProducto, ZonaCroquis } from '../types/alcohontrol.ts';
 
@@ -65,6 +66,7 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
   const [zonaActivaId, setZonaActivaId] = useState<string | null>(null);
   const [modoEdicion, setModoEdicion] = useState(false);
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -390,18 +392,20 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
       )}
 
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 68%) minmax(0, 32%)', gap: 20, flex: 1, minHeight: 0 }}>
-          <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="skeleton" style={{ width: '50%', height: 20 }} />
-            <div className="skeleton" style={{ width: '100%', flex: 1, minHeight: 340 }} />
-          </section>
-          <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="skeleton" style={{ width: '60%', height: 24 }} />
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="skeleton" style={{ width: '100%', height: 46 }} />
-            ))}
-          </aside>
-        </div>
+        showSkeleton ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 68%) minmax(0, 32%)', gap: 20, flex: 1, minHeight: 0 }}>
+            <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="skeleton" style={{ width: '50%', height: 20 }} />
+              <div className="skeleton" style={{ width: '100%', flex: 1, minHeight: 340 }} />
+            </section>
+            <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="skeleton" style={{ width: '60%', height: 24 }} />
+              {[0, 1, 2, 3].map((idx) => (
+                <div key={idx} className="skeleton" style={{ width: '100%', height: 46 }} />
+              ))}
+            </aside>
+          </div>
+        ) : null
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => void cargarCroquis()} />
       ) : (

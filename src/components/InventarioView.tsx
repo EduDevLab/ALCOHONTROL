@@ -12,6 +12,7 @@ import {
 import { InventarioTables, type InventarioTabId } from './inventario/InventarioTables.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { SegmentedControl } from './ui/SegmentedControl.tsx';
+import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
 import type { Categoria, Producto, Proveedor, ReporteProducto } from '../types/alcohontrol.ts';
 
@@ -37,6 +38,7 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
   const [soloStockBajo, setSoloStockBajo] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const showSkeleton = useDelayedLoading(loading);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackNotice | null>(null);
@@ -427,12 +429,14 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
       </AnimatePresence>
 
       {loading ? (
-        <section className="surface-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="skeleton" style={{ width: '44%', height: 34, borderRadius: 999 }} />
-          {[0, 1, 2, 3, 4, 5].map((idx) => (
-            <div key={idx} className="skeleton" style={{ width: '100%', height: 42 }} />
-          ))}
-        </section>
+        showSkeleton ? (
+          <section className="surface-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="skeleton" style={{ width: '44%', height: 34, borderRadius: 999 }} />
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <div key={idx} className="skeleton" style={{ width: '100%', height: 42 }} />
+            ))}
+          </section>
+        ) : null
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => void cargarTodo()} />
       ) : (
