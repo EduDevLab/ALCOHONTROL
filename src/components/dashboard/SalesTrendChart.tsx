@@ -23,6 +23,19 @@ interface Coord {
 
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
+function getPreviousPeriodDate(d: Date, rangoDias: 7 | 14 | 30): Date {
+  if (rangoDias !== 30) {
+    const prev = new Date(d);
+    prev.setUTCDate(d.getUTCDate() - rangoDias);
+    return prev;
+  }
+  const targetYear = d.getUTCFullYear();
+  const targetMonth = d.getUTCMonth() - 1;
+  const lastDayOfPrevMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(d.getUTCDate(), lastDayOfPrevMonth);
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay));
+}
+
 function buildSmoothPath(coords: Coord[]): string {
   if (coords.length === 0) return '';
   if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`;
@@ -62,8 +75,7 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
       d.setUTCDate(today.getUTCDate() - i);
       const iso = d.toISOString().slice(0, 10);
 
-      const prevD = new Date(d);
-      prevD.setUTCDate(d.getUTCDate() - rangoDias);
+      const prevD = getPreviousPeriodDate(d, rangoDias);
       const prevIso = prevD.toISOString().slice(0, 10);
 
       points.push({
