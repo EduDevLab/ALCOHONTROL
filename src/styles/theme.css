@@ -554,7 +554,6 @@ body,
   inset: 0;
   background: rgba(5, 6, 8, 0.5);
   z-index: 45;
-  animation: fadeOnly 160ms var(--ease-out) both;
 }
 
 .alerts-popover {
@@ -569,7 +568,6 @@ body,
   border-radius: var(--radius-xl);
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
   transform-origin: top right;
-  animation: popoverEnter 180ms var(--ease-out) both;
   z-index: 50;
 }
 
@@ -695,8 +693,6 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .view-stage,
-  .alerts-popover,
-  .alerts-backdrop,
   .chart-plot-enter,
   .stagger-row {
     animation-name: fadeOnly;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowsLeftRight,
@@ -50,6 +50,15 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
   const [ventaError, setVentaError] = useState<string | null>(null);
   const [ultimoFolio, setUltimoFolio] = useState<{ id: number; total: number; metodo: MetodoPago } | null>(null);
   const [fechaHoy] = useState(() => formatDateShort(getTodayIso()));
+  const [catPill, setCatPill] = useState<{ x: number; width: number }>({ x: 0, width: 0 });
+  const catTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useLayoutEffect(() => {
+    const btn = catTabRefs.current[categoriaActiva];
+    if (btn) {
+      setCatPill({ x: btn.offsetLeft, width: btn.offsetWidth });
+    }
+  }, [categoriaActiva]);
 
   const cargarCatalogo = useCallback(async () => {
     setLoading(true);
@@ -104,7 +113,7 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
     });
   }, [productos, categoriaActiva, searchQuery]);
 
-  const agregarCantidad = (prod: ReporteProducto, delta: number) => {
+  const agregarCantidad = useCallback((prod: ReporteProducto, delta: number) => {
     if (prod.Existencias <= 0 || delta <= 0) return;
     setUltimoFolio(null);
     setVentaError(null);
@@ -131,9 +140,9 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
         },
       ];
     });
-  };
+  }, []);
 
-  const cambiarCantidad = (idProducto: number, delta: number) => {
+  const cambiarCantidad = useCallback((idProducto: number, delta: number) => {
     setCart((prev) =>
       prev
         .map((item) => {
@@ -145,7 +154,11 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
         })
         .filter((i): i is PosCartItem => i !== null),
     );
-  };
+  }, []);
+
+  const restarUno = useCallback((idProducto: number) => {
+    cambiarCantidad(idProducto, -1);
+  }, [cambiarCantidad]);
 
   const totalPiezas = useMemo(() => cart.reduce((acc, i) => acc + i.Cantidad, 0), [cart]);
   const totalTicket = useMemo(() => cart.reduce((acc, i) => acc + i.Cantidad * i.Precio, 0), [cart]);
@@ -197,6 +210,7 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
 
         <div
           style={{
+            position: 'relative',
             display: 'inline-flex',
             background: 'var(--bg-surface)',
             padding: 4,
@@ -207,11 +221,32 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
           role="tablist"
           aria-label="Categorías de productos"
         >
+          {catPill.width > 0 && (
+            <span
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                top: 4,
+                bottom: 4,
+                left: 0,
+                width: catPill.width,
+                borderRadius: 'var(--radius-pill)',
+                background: 'var(--accent-gold)',
+                transform: `translateX(${catPill.x}px)`,
+                transition: 'transform 200ms var(--ease-out), width 200ms var(--ease-out)',
+                pointerEvents: 'none',
+                zIndex: 0,
+              }}
+            />
+          )}
           {CATEGORIAS_SWITCH.map((cat) => {
             const selected = categoriaActiva === cat;
             return (
               <button
                 key={cat}
+                ref={(el) => {
+                  catTabRefs.current[cat] = el;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={selected}
@@ -226,33 +261,21 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
                   color: selected ? 'var(--accent-gold-text)' : 'var(--text-secondary)',
                   fontFamily: 'inherit',
                   fontSize: 12,
-                  fontWeight: selected ? 600 : 500,
+                  fontWeight: 600,
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
                   transition: 'color 150ms ease',
+                  zIndex: 1,
                 }}
               >
-                {selected && (
-                  <motion.span
-                    layoutId="pos-cat-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: 'var(--radius-pill)',
-                      background: 'var(--accent-gold)',
-                      zIndex: 0,
-                    }}
-                  />
-                )}
                 {cat !== 'Todas' && (
-                  <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
+                  <span style={{ display: 'inline-flex' }}>
                     <CategoryIcon categoria={cat} size={14} />
                   </span>
                 )}
-                <span style={{ position: 'relative', zIndex: 1 }}>{cat}</span>
+                <span>{cat}</span>
               </button>
             );
           })}
@@ -278,33 +301,21 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="scroll-area" style={{ flex: 1, paddingRight: 4, scrollbarGutter: 'stable' }}>
               {productosFiltrados.length === 0 ? (
-                <motion.div
-                  key={`empty-${categoriaActiva}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.16, ease: EASE_OUT }}
-                  style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}
-                >
+                <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
                   No se encontraron productos con ese filtro.
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
-                  key={categoriaActiva}
-                  className="pos-products-grid"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.16, ease: EASE_OUT }}
-                >
+                <div className="pos-products-grid">
                   {productosFiltrados.map((p) => (
                     <PosProductCard
                       key={p.IdProducto}
                       producto={p}
                       enCarrito={cart.find((i) => i.IdProducto === p.IdProducto)?.Cantidad ?? 0}
                       onAdd={agregarCantidad}
-                      onSubtractOne={(id) => cambiarCantidad(id, -1)}
+                      onSubtractOne={restarUno}
                     />
                   ))}
-                </motion.div>
+                </div>
               )}
             </div>
           </section>

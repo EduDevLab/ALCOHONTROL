@@ -151,25 +151,28 @@ export function Shell({
 
             <AnimatePresence>
               {alertsOpen && (
-                <>
-                  <motion.div
-                    className="alerts-backdrop"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                    onClick={() => setAlertsOpen(false)}
-                    aria-hidden="true"
-                  />
-                  <motion.div
-                    className="alerts-popover"
-                    role="dialog"
-                    aria-label="Alertas de stock mínimo"
-                    initial={{ opacity: 0, scale: 0.96, y: -4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: -4 }}
-                    transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                  >
+                <motion.div
+                  key="alerts-backdrop"
+                  className="alerts-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, pointerEvents: 'none' }}
+                  transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                  onClick={() => setAlertsOpen(false)}
+                  aria-hidden="true"
+                />
+              )}
+              {alertsOpen && (
+                <motion.div
+                  key="alerts-popover"
+                  className="alerts-popover"
+                  role="dialog"
+                  aria-label="Alertas de stock mínimo"
+                  initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: -4, pointerEvents: 'none' }}
+                  transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                >
                     <div
                       style={{
                         padding: '12px 14px',
@@ -253,8 +256,7 @@ export function Shell({
                         )}
                       </div>
                     )}
-                  </motion.div>
-                </>
+                </motion.div>
               )}
             </AnimatePresence>
           </div>

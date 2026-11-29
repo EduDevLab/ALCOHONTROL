@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
 import { StockBadge } from '../ui/StockBadge.tsx';
 import type { ReporteProducto } from '../../types/alcohontrol.ts';
@@ -12,7 +13,12 @@ interface PosProductCardProps {
 
 const PACK_SIZES = [6, 12, 24] as const;
 
-export function PosProductCard({ producto, enCarrito, onAdd, onSubtractOne }: PosProductCardProps) {
+export const PosProductCard = memo(function PosProductCard({
+  producto,
+  enCarrito,
+  onAdd,
+  onSubtractOne,
+}: PosProductCardProps) {
   const agotado = producto.Existencias <= 0;
   const lleno = enCarrito >= producto.Existencias;
   const esCerveza = /cerveza/i.test(producto.Categoria);
@@ -134,4 +140,4 @@ export function PosProductCard({ producto, enCarrito, onAdd, onSubtractOne }: Po
       </div>
     </div>
   );
-}
+});
