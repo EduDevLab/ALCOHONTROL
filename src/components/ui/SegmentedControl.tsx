@@ -56,7 +56,7 @@ export function SegmentedControl<T extends string>({
           opacity: 0,
           borderRadius: 'var(--radius-pill)',
           background: 'var(--accent-gold)',
-          transition: 'transform 200ms var(--ease-out), width 200ms var(--ease-out)',
+          transition: 'transform 250ms cubic-bezier(0.22, 1.18, 0.36, 1), width 250ms cubic-bezier(0.22, 1.18, 0.36, 1)',
           pointerEvents: 'none',
           zIndex: 0,
         }}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowsLeftRight,
@@ -16,6 +16,7 @@ import { CategoryIcon } from './CategoryIcon.tsx';
 import { PosProductCard } from './pos/PosProductCard.tsx';
 import { PosTicketModal, type MetodoPago, type PosCartItem } from './pos/PosTicketModal.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
+import { SegmentedControl } from './ui/SegmentedControl.tsx';
 import { api } from '../services/api.ts';
 import type { Empleado, ReporteProducto } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
@@ -50,18 +51,6 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
   const [ventaError, setVentaError] = useState<string | null>(null);
   const [ultimoFolio, setUltimoFolio] = useState<{ id: number; total: number; metodo: MetodoPago } | null>(null);
   const [fechaHoy] = useState(() => formatDateShort(getTodayIso()));
-  const catPillRef = useRef<HTMLSpanElement | null>(null);
-  const catTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-
-  useLayoutEffect(() => {
-    const btn = catTabRefs.current[categoriaActiva];
-    const pill = catPillRef.current;
-    if (btn && pill) {
-      pill.style.width = `${btn.offsetWidth}px`;
-      pill.style.transform = `translateX(${btn.offsetLeft}px)`;
-      pill.style.opacity = '1';
-    }
-  }, [categoriaActiva]);
 
   const cargarCatalogo = useCallback(async () => {
     setLoading(true);
@@ -221,77 +210,16 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
           <span className="badge badge-neutral">Caja: {empleado.Nombre}</span>
         </div>
 
-        <div
-          style={{
-            position: 'relative',
-            display: 'inline-flex',
-            background: 'var(--bg-surface)',
-            padding: 4,
-            borderRadius: 'var(--radius-pill)',
-            border: '1px solid var(--border-subtle)',
-            gap: 2,
-          }}
-          role="tablist"
-          aria-label="Categorías de productos"
-        >
-          <span
-            ref={catPillRef}
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              top: 4,
-              bottom: 4,
-              left: 0,
-              width: 0,
-              opacity: 0,
-              borderRadius: 'var(--radius-pill)',
-              background: 'var(--accent-gold)',
-              transition: 'transform 200ms var(--ease-out), width 200ms var(--ease-out)',
-              pointerEvents: 'none',
-              zIndex: 0,
-            }}
-          />
-          {CATEGORIAS_SWITCH.map((cat) => {
-            const selected = categoriaActiva === cat;
-            return (
-              <button
-                key={cat}
-                ref={(el) => {
-                  catTabRefs.current[cat] = el;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setCategoriaActiva(cat)}
-                style={{
-                  position: 'relative',
-                  height: 32,
-                  padding: '0 14px',
-                  border: 'none',
-                  borderRadius: 'var(--radius-pill)',
-                  background: 'transparent',
-                  color: selected ? 'var(--accent-gold-text)' : 'var(--text-secondary)',
-                  fontFamily: 'inherit',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  transition: 'color 150ms ease',
-                  zIndex: 1,
-                }}
-              >
-                {cat !== 'Todas' && (
-                  <span style={{ display: 'inline-flex' }}>
-                    <CategoryIcon categoria={cat} size={14} />
-                  </span>
-                )}
-                <span>{cat}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          value={categoriaActiva}
+          onChange={setCategoriaActiva}
+          ariaLabel="Categorías de productos"
+          options={CATEGORIAS_SWITCH.map((cat) => ({
+            id: cat,
+            label: cat,
+            icon: cat !== 'Todas' ? <CategoryIcon categoria={cat} size={14} /> : undefined,
+          }))}
+        />
       </div>
 
       {loading ? (

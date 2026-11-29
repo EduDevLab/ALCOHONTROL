@@ -1,6 +1,7 @@
 import { PencilSimple, Phone, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
+import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { StockBadge } from '../ui/StockBadge.tsx';
 import type { Categoria, Proveedor, ReporteProducto } from '../../types/alcohontrol.ts';
 import { formatCurrency } from '../../utils/format.ts';
@@ -74,35 +75,16 @@ export function InventarioTables({
               flexShrink: 0,
             }}
           >
-            <div className="segmented-control" role="tablist" aria-label="Filtrar por categoría">
-              {catOptions.map((cat) => {
-                const selected = filtroCat === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={`segmented-btn ${selected ? 'is-active' : ''}`}
-                    onClick={() => onChangeFiltroCat(cat)}
-                  >
-                    {selected && (
-                      <motion.span
-                        layoutId="inv-cat-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="segmented-pill"
-                      />
-                    )}
-                    {cat !== 'Todas' && (
-                      <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
-                        <CategoryIcon categoria={cat} size={14} />
-                      </span>
-                    )}
-                    <span style={{ position: 'relative', zIndex: 1 }}>{cat}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              value={filtroCat}
+              onChange={onChangeFiltroCat}
+              ariaLabel="Filtrar por categoría"
+              options={catOptions.map((cat) => ({
+                id: cat,
+                label: cat,
+                icon: cat !== 'Todas' ? <CategoryIcon categoria={cat} size={14} /> : undefined,
+              }))}
+            />
 
             <button
               type="button"

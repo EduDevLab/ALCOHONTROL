@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import type { VentaResumen } from '../../types/alcohontrol.ts';
 import { formatCurrency } from '../../utils/format.ts';
 
@@ -152,61 +153,23 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
           </div>
         </div>
 
-        <div
-          style={{
-            display: 'inline-flex',
-            background: 'var(--bg-canvas)',
-            padding: 3,
-            borderRadius: 'var(--radius-pill)',
-            border: '1px solid var(--border-subtle)',
-            gap: 2,
+        <SegmentedControl
+          compact
+          value={String(rangoDias) as '7' | '14' | '30'}
+          onChange={(val) => {
+            const dias = Number(val) as 7 | 14 | 30;
+            if (dias !== rangoDias) {
+              setRangoDias(dias);
+              setActiveIndex(null);
+            }
           }}
-        >
-          {([7, 14, 30] as const).map((dias) => {
-            const selected = rangoDias === dias;
-            return (
-              <button
-                key={dias}
-                type="button"
-                onClick={() => {
-                  if (dias !== rangoDias) {
-                    setRangoDias(dias);
-                    setActiveIndex(null);
-                  }
-                }}
-                style={{
-                  position: 'relative',
-                  height: 28,
-                  padding: '0 12px',
-                  border: 'none',
-                  borderRadius: 'var(--radius-pill)',
-                  background: 'transparent',
-                  color: selected ? 'var(--accent-gold-text)' : 'var(--text-secondary)',
-                  fontFamily: 'inherit',
-                  fontSize: 12,
-                  fontWeight: selected ? 600 : 500,
-                  cursor: 'pointer',
-                  transition: 'color 150ms ease',
-                }}
-              >
-                {selected && (
-                  <motion.span
-                    layoutId="chart-range-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: 'var(--radius-pill)',
-                      background: 'var(--accent-gold)',
-                      zIndex: 0,
-                    }}
-                  />
-                )}
-                <span style={{ position: 'relative', zIndex: 1 }}>{dias}d</span>
-              </button>
-            );
-          })}
-        </div>
+          ariaLabel="Rango de días"
+          options={[
+            { id: '7', label: '7d' },
+            { id: '14', label: '14d' },
+            { id: '30', label: '30d' },
+          ]}
+        />
       </div>
 
       <div

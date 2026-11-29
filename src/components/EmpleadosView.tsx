@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
+import { SegmentedControl } from './ui/SegmentedControl.tsx';
 import { api } from '../services/api.ts';
 import { esAdministrador, type Empleado, type VentaPorEmpleado } from '../types/alcohontrol.ts';
 import { formatCurrency } from '../utils/format.ts';
@@ -203,36 +204,25 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
         <h1 className="view-title">Personal del Expendio</h1>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div className="segmented-control" role="tablist" aria-label="Filtrar por puesto">
-            {roleTabs.map(({ id, label, count }) => {
-              const selected = roleFilter === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`segmented-btn ${selected ? 'is-active' : ''}`}
-                  onClick={() => setRoleFilter(id)}
-                >
-                  {selected && (
-                    <motion.span
-                      layoutId="emp-role-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="segmented-pill"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+          <SegmentedControl
+            value={roleFilter}
+            onChange={setRoleFilter}
+            ariaLabel="Filtrar por puesto"
+            options={roleTabs.map(({ id, label, count }) => ({
+              id,
+              label: (
+                <>
+                  <span>{label}</span>
                   <span
                     className="num-tabular"
-                    style={{ position: 'relative', zIndex: 1, opacity: selected ? 0.85 : 0.65 }}
+                    style={{ marginLeft: 4, opacity: roleFilter === id ? 0.85 : 0.65 }}
                   >
                     ({count})
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </>
+              ),
+            }))}
+          />
 
           <button
             type="button"

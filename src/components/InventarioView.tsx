@@ -11,6 +11,7 @@ import {
 } from './inventario/InventarioModals.tsx';
 import { InventarioTables, type InventarioTabId } from './inventario/InventarioTables.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
+import { SegmentedControl } from './ui/SegmentedControl.tsx';
 import { api } from '../services/api.ts';
 import type { Categoria, Producto, Proveedor, ReporteProducto } from '../types/alcohontrol.ts';
 
@@ -323,42 +324,26 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
         <h1 className="view-title">Inventario y Catálogos</h1>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div className="segmented-control" role="tablist" aria-label="Secciones de inventario">
-            {tabs.map(({ id, label, count, icon: Icon }) => {
-              const selected = tab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`segmented-btn ${selected ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setFeedback(null);
-                    setTab(id);
-                  }}
-                >
-                  {selected && (
-                    <motion.span
-                      layoutId="inv-tab-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="segmented-pill"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
-                    <Icon size={14} weight={selected ? 'bold' : 'regular'} />
-                  </span>
-                  <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
-                  <span
-                    className="num-tabular"
-                    style={{ position: 'relative', zIndex: 1, opacity: selected ? 0.85 : 0.65 }}
-                  >
+          <SegmentedControl
+            value={tab}
+            onChange={(nextTab) => {
+              setFeedback(null);
+              setTab(nextTab);
+            }}
+            ariaLabel="Secciones de inventario"
+            options={tabs.map(({ id, label, count, icon: Icon }) => ({
+              id,
+              icon: <Icon size={14} />,
+              label: (
+                <>
+                  <span>{label}</span>
+                  <span className="num-tabular" style={{ marginLeft: 4, opacity: tab === id ? 0.85 : 0.65 }}>
                     ({count})
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </>
+              ),
+            }))}
+          />
 
           {tab === 'productos' && (
             <button
