@@ -14,6 +14,7 @@ import { CortesBreakdownCard } from './cortes/CortesBreakdownCard.tsx';
 import { CortesTicketModal, type TicketChangesPayload } from './cortes/CortesTicketModal.tsx';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { Modal } from './ui/Modal.tsx';
+import { SegmentedControl } from './ui/SegmentedControl.tsx';
 import { api } from '../services/api.ts';
 import type { CorteVentas, DetalleVentaItem, Empleado, TipoCorte, VentaResumen } from '../types/alcohontrol.ts';
 import { formatCurrency, formatDateShort, getTodayIso } from '../utils/format.ts';
@@ -237,30 +238,12 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
         <h1 className="view-title">Cortes y Reportes</h1>
 
         <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div className="segmented-control" role="tablist" aria-label="Tipo de corte">
-            {TIPOS_CORTE.map(({ id, label }) => {
-              const selected = tipo === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={`segmented-btn ${selected ? 'is-active' : ''}`}
-                  onClick={() => setTipo(id)}
-                >
-                  {selected && (
-                    <motion.span
-                      layoutId="cortes-tipo-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="segmented-pill"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            options={TIPOS_CORTE}
+            value={tipo}
+            onChange={setTipo}
+            ariaLabel="Tipo de corte"
+          />
 
           <label className="cortes-date-pill" title="Fecha base del corte">
             <CalendarBlank size={14} />

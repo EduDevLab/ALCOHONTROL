@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Tag, Users } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
+import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { esAdministrador, type VentaPorCategoria, type VentaPorEmpleado } from '../../types/alcohontrol.ts';
 import { formatCurrency } from '../../utils/format.ts';
 
@@ -46,52 +47,27 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
       >
         <h2 style={{ margin: 0, fontSize: 16, fontWeight: 500 }}>Desglose</h2>
 
-        <div className="segmented-control" role="tablist" aria-label="Tipo de desglose">
-          {(
-            [
-              { id: 'empleado', label: 'Empleados', icon: Users },
-              { id: 'categoria', label: 'Categorías', icon: Tag },
-            ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const selected = vista === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className={`segmented-btn ${selected ? 'is-active' : ''}`}
-                style={{ height: 28, padding: '0 11px' }}
-                onClick={() => setVista(id)}
-              >
-                {selected && (
-                  <motion.span
-                    layoutId="cortes-breakdown-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="segmented-pill"
-                  />
-                )}
-                <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
-                  <Icon size={13} weight={selected ? 'bold' : 'regular'} />
-                </span>
-                <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          compact
+          value={vista}
+          onChange={setVista}
+          ariaLabel="Tipo de desglose"
+          options={[
+            { id: 'empleado', label: 'Empleados', icon: <Users size={13} /> },
+            { id: 'categoria', label: 'Categorías', icon: <Tag size={13} /> },
+          ]}
+        />
       </div>
 
       <div className="scroll-area" style={{ flex: 1 }}>
-        <AnimatePresence mode="wait">
-          {vista === 'empleado' ? (
-            <motion.div
-              key="empleado"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: EASE_OUT }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-            >
+        {vista === 'empleado' ? (
+          <motion.div
+            key="empleado"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14, ease: EASE_OUT }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+          >
               {porEmpleado.length === 0 ? (
                 <div style={{ padding: '28px 0', color: 'var(--text-muted)', fontSize: 13, textAlign: 'center' }}>
                   Sin actividad de empleados en este periodo.
@@ -177,10 +153,9 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
           ) : (
             <motion.div
               key="categoria"
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: EASE_OUT }}
+              transition={{ duration: 0.14, ease: EASE_OUT }}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               {porCategoria.length === 0 ? (
@@ -249,7 +224,6 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
               )}
             </motion.div>
           )}
-        </AnimatePresence>
       </div>
     </motion.section>
   );
