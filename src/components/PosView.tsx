@@ -50,13 +50,16 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
   const [ventaError, setVentaError] = useState<string | null>(null);
   const [ultimoFolio, setUltimoFolio] = useState<{ id: number; total: number; metodo: MetodoPago } | null>(null);
   const [fechaHoy] = useState(() => formatDateShort(getTodayIso()));
-  const [catPill, setCatPill] = useState<{ x: number; width: number }>({ x: 0, width: 0 });
+  const catPillRef = useRef<HTMLSpanElement | null>(null);
   const catTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useLayoutEffect(() => {
     const btn = catTabRefs.current[categoriaActiva];
-    if (btn) {
-      setCatPill({ x: btn.offsetLeft, width: btn.offsetWidth });
+    const pill = catPillRef.current;
+    if (btn && pill) {
+      pill.style.width = `${btn.offsetWidth}px`;
+      pill.style.transform = `translateX(${btn.offsetLeft}px)`;
+      pill.style.opacity = '1';
     }
   }, [categoriaActiva]);
 
@@ -98,20 +101,30 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
     };
   }, []);
 
-  const productosFiltrados = useMemo(() => {
+  const productosBusqueda = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return productos.filter((p) => {
-      const matchCat =
-        categoriaActiva === 'Todas' ||
-        p.Categoria.trim().toLowerCase() === categoriaActiva.toLowerCase();
-      const matchText =
-        !q ||
+    if (!q) return productos;
+    return productos.filter(
+      (p) =>
         p.Producto.toLowerCase().includes(q) ||
         p.Categoria.toLowerCase().includes(q) ||
-        p.Proveedor.toLowerCase().includes(q);
-      return matchCat && matchText;
-    });
-  }, [productos, categoriaActiva, searchQuery]);
+        p.Proveedor.toLowerCase().includes(q),
+    );
+  }, [productos, searchQuery]);
+
+  const hayCoincidenciasCategoria = useMemo(() => {
+    if (categoriaActiva === 'Todas') return productosBusqueda.length > 0;
+    const target = categoriaActiva.toLowerCase();
+    return productosBusqueda.some((p) => p.Categoria.trim().toLowerCase() === target);
+  }, [productosBusqueda, categoriaActiva]);
+
+  const cartQtyById = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const item of cart) {
+      map.set(item.IdProducto, item.Cantidad);
+    }
+    return map;
+  }, [cart]);
 
   const agregarCantidad = useCallback((prod: ReporteProducto, delta: number) => {
     if (prod.Existencias <= 0 || delta <= 0) return;
@@ -221,24 +234,23 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
           role="tablist"
           aria-label="Categorías de productos"
         >
-          {catPill.width > 0 && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                top: 4,
-                bottom: 4,
-                left: 0,
-                width: catPill.width,
-                borderRadius: 'var(--radius-pill)',
-                background: 'var(--accent-gold)',
-                transform: `translateX(${catPill.x}px)`,
-                transition: 'transform 200ms var(--ease-out), width 200ms var(--ease-out)',
-                pointerEvents: 'none',
-                zIndex: 0,
-              }}
-            />
-          )}
+          <span
+            ref={catPillRef}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 4,
+              bottom: 4,
+              left: 0,
+              width: 0,
+              opacity: 0,
+              borderRadius: 'var(--radius-pill)',
+              background: 'var(--accent-gold)',
+              transition: 'transform 200ms var(--ease-out), width 200ms var(--ease-out)',
+              pointerEvents: 'none',
+              zIndex: 0,
+            }}
+          />
           {CATEGORIAS_SWITCH.map((cat) => {
             const selected = categoriaActiva === cat;
             return (
@@ -300,21 +312,27 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(0, 38%)', gap: 20, flex: 1, minHeight: 0 }}>
           <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="scroll-area" style={{ flex: 1, paddingRight: 4, scrollbarGutter: 'stable' }}>
-              {productosFiltrados.length === 0 ? (
+              {!hayCoincidenciasCategoria ? (
                 <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
                   No se encontraron productos con ese filtro.
                 </div>
               ) : (
                 <div className="pos-products-grid">
-                  {productosFiltrados.map((p) => (
-                    <PosProductCard
-                      key={p.IdProducto}
-                      producto={p}
-                      enCarrito={cart.find((i) => i.IdProducto === p.IdProducto)?.Cantidad ?? 0}
-                      onAdd={agregarCantidad}
-                      onSubtractOne={restarUno}
-                    />
-                  ))}
+                  {productosBusqueda.map((p) => {
+                    const visible =
+                      categoriaActiva === 'Todas' ||
+                      p.Categoria.trim().toLowerCase() === categoriaActiva.toLowerCase();
+                    return (
+                      <div key={p.IdProducto} style={{ display: visible ? undefined : 'none' }}>
+                        <PosProductCard
+                          producto={p}
+                          enCarrito={cartQtyById.get(p.IdProducto) ?? 0}
+                          onAdd={agregarCantidad}
+                          onSubtractOne={restarUno}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

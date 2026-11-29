@@ -437,8 +437,7 @@ body,
 
 /* Tarjetas redondeadas 24px */
 .surface-card {
-  background: linear-gradient(165deg, rgba(22, 25, 34, 0.88) 0%, rgba(15, 17, 23, 0.96) 100%);
-  backdrop-filter: blur(12px);
+  background: linear-gradient(165deg, rgba(22, 25, 34, 0.95) 0%, rgba(15, 17, 23, 0.99) 100%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-3xl);
   padding: 24px;
