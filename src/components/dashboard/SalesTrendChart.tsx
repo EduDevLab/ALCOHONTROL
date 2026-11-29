@@ -11,6 +11,7 @@ interface SalesTrendChartProps {
 
 interface ChartPoint {
   label: string;
+  prevLabel: string;
   actual: number;
   previo: number;
 }
@@ -38,6 +39,7 @@ function buildSmoothPath(coords: Coord[]): string {
 export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartProps) {
   const [rangoDias, setRangoDias] = useState<7 | 14 | 30>(7);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [showPrevio, setShowPrevio] = useState(true);
 
   const chartSeries = useMemo<ChartPoint[]>(() => {
     const totalsByDate = new Map<string, number>();
@@ -45,6 +47,12 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
       const key = String(v.FechaVenta).slice(0, 10);
       totalsByDate.set(key, (totalsByDate.get(key) ?? 0) + Number(v.TotalVenta || 0));
     }
+
+    const formatTick = (date: Date) =>
+      date
+        .toLocaleDateString('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' })
+        .replace('.', '')
+        .replace('-', ' ');
 
     const points: ChartPoint[] = [];
     const [y, m, day] = todayIso.split('-').map(Number);
@@ -58,12 +66,9 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
       prevD.setUTCDate(d.getUTCDate() - rangoDias);
       const prevIso = prevD.toISOString().slice(0, 10);
 
-      const label = d
-        .toLocaleDateString('es-MX', { day: '2-digit', month: 'short', timeZone: 'UTC' })
-        .replace('.', '')
-        .replace('-', ' ');
       points.push({
-        label,
+        label: formatTick(d),
+        prevLabel: formatTick(prevD),
         actual: totalsByDate.get(iso) ?? 0,
         previo: totalsByDate.get(prevIso) ?? 0,
       });
@@ -80,7 +85,8 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
 
-  const maxVal = Math.max(100, ...chartSeries.map((p) => Math.max(p.actual, p.previo))) * 1.15;
+  const maxVal =
+    Math.max(100, ...chartSeries.map((p) => (showPrevio ? Math.max(p.actual, p.previo) : p.actual))) * 1.15;
   const actualCoords: Coord[] = chartSeries.map((p, idx) => ({
     x: Number((padL + (chartSeries.length > 1 ? (idx / (chartSeries.length - 1)) * plotW : plotW / 2)).toFixed(2)),
     y: Number((padT + plotH - (p.actual / maxVal) * plotH).toFixed(2)),
@@ -98,6 +104,7 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
       : '';
 
   const activeCoord = activeIndex !== null ? actualCoords[activeIndex] : undefined;
+  const activePrevCoord = activeIndex !== null ? prevCoords[activeIndex] : undefined;
   const activePoint = activeIndex !== null ? chartSeries[activeIndex] : undefined;
 
   const visibleTicks = new Set<number>();
@@ -124,9 +131,13 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Tendencia de Ventas</h2>
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-            Comparativa periodo actual vs periodo previo
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--text-muted)' }}>
+            <span>
+              {showPrevio ? 'Comparativa periodo actual vs periodo previo' : 'Solo periodo actual'}
+            </span>
+            <span style={{ opacity: 0.5 }}>·</span>
+            <span style={{ fontSize: 11 }}>Clic derecho para {showPrevio ? 'ocultar' : 'mostrar'} previo</span>
+          </div>
         </div>
 
         <div
@@ -186,7 +197,14 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
         </div>
       </div>
 
-      <div style={{ position: 'relative', width: '100%' }} onMouseLeave={() => setActiveIndex(null)}>
+      <div
+        style={{ position: 'relative', width: '100%' }}
+        onMouseLeave={() => setActiveIndex(null)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setShowPrevio((v) => !v);
+        }}
+      >
         {loading ? (
           <div className="skeleton" style={{ width: '100%', height: 190 }} />
         ) : (
@@ -222,13 +240,13 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
                 );
               })}
 
-              <g key={rangoDias} clipPath="url(#plotAreaClip)" className="chart-plot-enter">
-                {prevPath && (
+              <g key={`${rangoDias}-${showPrevio ? 'prev' : 'only'}`} clipPath="url(#plotAreaClip)" className="chart-plot-enter">
+                {showPrevio && prevPath && (
                   <path
                     d={prevPath}
                     fill="none"
                     stroke="#94a3b8"
-                    strokeOpacity="0.4"
+                    strokeOpacity="0.45"
                     strokeWidth="1.5"
                     strokeDasharray="4 4"
                   />
@@ -259,6 +277,16 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
                     stroke="rgba(229, 169, 59, 0.42)"
                     strokeWidth="1"
                   />
+                  {showPrevio && activePrevCoord && (
+                    <circle
+                      cx={activePrevCoord.x}
+                      cy={activePrevCoord.y}
+                      r="4"
+                      fill="#94a3b8"
+                      stroke="var(--bg-canvas)"
+                      strokeWidth="1.5"
+                    />
+                  )}
                   <circle
                     cx={activeCoord.x}
                     cy={activeCoord.y}
@@ -309,20 +337,41 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
                   style={{
                     position: 'absolute',
                     top: 6,
-                    left: `${Math.min(78, Math.max(8, (activeCoord.x / svgW) * 100))}%`,
+                    left: `${Math.min(72, Math.max(8, (activeCoord.x / svgW) * 100))}%`,
                     background: 'var(--bg-elevated)',
                     border: '1px solid rgba(229, 169, 59, 0.4)',
                     borderRadius: 'var(--radius-xl)',
-                    padding: '6px 12px',
+                    padding: '7px 12px',
                     pointerEvents: 'none',
                     boxShadow: '0 10px 24px rgba(0, 0, 0, 0.45)',
                     transition: 'left 130ms var(--ease-out)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    minWidth: 138,
                   }}
                 >
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{activePoint.label}</div>
-                  <div className="num-tabular" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {formatCurrency(activePoint.actual)}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-secondary)' }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#e5a93b' }} />
+                      {activePoint.label}
+                    </span>
+                    <span className="num-tabular" style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {formatCurrency(activePoint.actual)}
+                    </span>
                   </div>
+
+                  {showPrevio && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)' }}>
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#94a3b8' }} />
+                        {activePoint.prevLabel}
+                      </span>
+                      <span className="num-tabular" style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>
+                        {formatCurrency(activePoint.previo)}
+                      </span>
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
