@@ -99,26 +99,6 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <div className="view-header">
         <h1 className="view-title">Resumen Operativo</h1>
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 7,
-            fontSize: 12,
-            color: 'var(--text-muted)',
-          }}
-        >
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: '999px',
-              background: 'var(--status-ok)',
-              boxShadow: '0 0 6px var(--status-ok)',
-            }}
-          />
-          En línea
-        </span>
       </div>
 
       <div className="dashboard-grid">
