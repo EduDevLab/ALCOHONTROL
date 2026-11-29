@@ -127,48 +127,47 @@ reportesRouter.get('/reportes/corte', async (req, res) => {
   try {
     const pool = await getPool();
 
-    const ventasRes = await pool
-      .request()
-      .input('Desde', sql.Date, desde)
-      .input('Hasta', sql.Date, hasta)
-      .query(`
-        SELECT IdVenta, FechaVenta, IdEmpleado, Empleado, TotalArticulosVendidos, TotalVenta
-        FROM dbo.FN_CorteVentasPorRango(@Desde, @Hasta)
-        ORDER BY FechaVenta DESC, IdVenta DESC
-      `);
-
-    const empleadosRes = await pool
-      .request()
-      .input('Desde', sql.Date, desde)
-      .input('Hasta', sql.Date, hasta)
-      .query(`
-        SELECT IdEmpleado, Empleado, Puesto, TotalVentas, TotalArticulosVendidos, MontoTotalVendido
-        FROM dbo.FN_RendimientoEmpleadosPorRango(@Desde, @Hasta)
-        ORDER BY MontoTotalVendido DESC
-      `);
-
-    const inventarioRes = await pool.request().query(`
-      SELECT dbo.FN_ValorInventarioTotal() AS ValorInventarioTotal
-    `);
-
-    const categoriasRes = await pool
-      .request()
-      .input('Desde', sql.Date, desde)
-      .input('Hasta', sql.Date, hasta)
-      .query(`
-        SELECT
-          C.IdCategorias,
-          C.Nombre AS Categoria,
-          ISNULL(SUM(DV.Cantidad), 0) AS TotalArticulosVendidos,
-          ISNULL(SUM(DV.Cantidad * DV.PrecioUnitario), 0) AS MontoTotalVendido
-        FROM dbo.Ventas V
-        INNER JOIN dbo.DetalleVenta DV ON V.IdVenta = DV.IdVenta
-        INNER JOIN dbo.Productos P ON DV.IdProducto = P.IdProducto
-        INNER JOIN dbo.Categorias C ON P.IdCategorias = C.IdCategorias
-        WHERE V.FechaVenta >= @Desde AND V.FechaVenta <= @Hasta
-        GROUP BY C.IdCategorias, C.Nombre
-        ORDER BY MontoTotalVendido DESC
-      `);
+    const [ventasRes, empleadosRes, inventarioRes, categoriasRes] = await Promise.all([
+      pool
+        .request()
+        .input('Desde', sql.Date, desde)
+        .input('Hasta', sql.Date, hasta)
+        .query(`
+          SELECT IdVenta, FechaVenta, IdEmpleado, Empleado, TotalArticulosVendidos, TotalVenta
+          FROM dbo.FN_CorteVentasPorRango(@Desde, @Hasta)
+          ORDER BY FechaVenta DESC, IdVenta DESC
+        `),
+      pool
+        .request()
+        .input('Desde', sql.Date, desde)
+        .input('Hasta', sql.Date, hasta)
+        .query(`
+          SELECT IdEmpleado, Empleado, Puesto, TotalVentas, TotalArticulosVendidos, MontoTotalVendido
+          FROM dbo.FN_RendimientoEmpleadosPorRango(@Desde, @Hasta)
+          ORDER BY MontoTotalVendido DESC
+        `),
+      pool.request().query(`
+        SELECT dbo.FN_ValorInventarioTotal() AS ValorInventarioTotal
+      `),
+      pool
+        .request()
+        .input('Desde', sql.Date, desde)
+        .input('Hasta', sql.Date, hasta)
+        .query(`
+          SELECT
+            C.IdCategorias,
+            C.Nombre AS Categoria,
+            ISNULL(SUM(DV.Cantidad), 0) AS TotalArticulosVendidos,
+            ISNULL(SUM(DV.Cantidad * DV.PrecioUnitario), 0) AS MontoTotalVendido
+          FROM dbo.Ventas V
+          INNER JOIN dbo.DetalleVenta DV ON V.IdVenta = DV.IdVenta
+          INNER JOIN dbo.Productos P ON DV.IdProducto = P.IdProducto
+          INNER JOIN dbo.Categorias C ON P.IdCategorias = C.IdCategorias
+          WHERE V.FechaVenta >= @Desde AND V.FechaVenta <= @Hasta
+          GROUP BY C.IdCategorias, C.Nombre
+          ORDER BY MontoTotalVendido DESC
+        `),
+    ]);
 
     const ventas = ventasRes.recordset;
     const totalVentas = ventas.length;

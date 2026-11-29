@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import {
   CalendarBlank,
   CheckCircle,
@@ -54,6 +54,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
 
   const [cancelTarget, setCancelTarget] = useState<VentaResumen | null>(null);
   const [canceling, setCanceling] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(50);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,8 +62,10 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
       .corte({ tipo, fecha })
       .then((data) => {
         if (!cancelled) {
-          setCorte(data);
-          setError(null);
+          startTransition(() => {
+            setCorte(data);
+            setError(null);
+          });
         }
       })
       .catch((err) => {
@@ -241,7 +244,10 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
           <SegmentedControl
             options={TIPOS_CORTE}
             value={tipo}
-            onChange={setTipo}
+            onChange={(nextTipo) => {
+              setVisibleLimit(50);
+              setTipo(nextTipo);
+            }}
             ariaLabel="Tipo de corte"
           />
 
@@ -457,7 +463,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                         </tr>
                       </thead>
                       <tbody>
-                        {ventasFiltradas.map((v) => (
+                        {ventasFiltradas.slice(0, visibleLimit).map((v) => (
                           <tr
                             key={v.IdVenta}
                             className="inv-row"
@@ -510,6 +516,18 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                         ))}
                       </tbody>
                     </table>
+                    {ventasFiltradas.length > visibleLimit && (
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: '14px 0 4px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-pill"
+                          style={{ height: 32, fontSize: 12 }}
+                          onClick={() => setVisibleLimit((n) => n + 50)}
+                        >
+                          Mostrar más folios ({ventasFiltradas.length - visibleLimit} restantes)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </motion.section>
