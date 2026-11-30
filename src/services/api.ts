@@ -205,4 +205,11 @@ export const api = {
         body: JSON.stringify(payload),
       }),
   },
+
+  respaldos: {
+    abrir: () =>
+      request<{ ok: boolean; mensaje: string; pid?: number }>('/respaldos/abrir', {
+        method: 'POST',
+      }),
+  },
 };

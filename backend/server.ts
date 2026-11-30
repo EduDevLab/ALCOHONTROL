@@ -6,6 +6,7 @@ import { catalogosRouter } from './routes/catalogos.ts';
 import { ventasRouter } from './routes/ventas.ts';
 import { reportesRouter } from './routes/reportes.ts';
 import { croquisRouter } from './routes/croquis.ts';
+import { respaldosRouter } from './routes/respaldos.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -32,6 +33,7 @@ app.use('/api', catalogosRouter);
 app.use('/api', ventasRouter);
 app.use('/api', reportesRouter);
 app.use('/api', croquisRouter);
+app.use('/api', respaldosRouter);
 
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
