@@ -88,10 +88,6 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
--- ============================================================================
--- PASO 4B: FUNCIONES (5)
--- ============================================================================
-
 CREATE   FUNCTION [dbo].[FN_EstadoStock] (@Existencias INT)
 RETURNS VARCHAR(15)
 AS
@@ -192,9 +188,6 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
--- ============================================================================
--- PASO 4A: VISTAS (5)
--- ============================================================================
 
 CREATE   VIEW [dbo].[Vista_Reporte_Productos]
 AS
@@ -1085,8 +1078,6 @@ INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [
 INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [PrecioUnitario]) VALUES (676, 300, 4, 1, CAST(50.00 AS Decimal(10, 2)))
 INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [PrecioUnitario]) VALUES (677, 300, 5, 2, CAST(25.00 AS Decimal(10, 2)))
 INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [PrecioUnitario]) VALUES (678, 300, 6, 1, CAST(22.00 AS Decimal(10, 2)))
-INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [PrecioUnitario]) VALUES (681, 302, 3, 6, CAST(20.00 AS Decimal(10, 2)))
-INSERT [dbo].[DetalleVenta] ([IdDetalle], [IdVenta], [IdProducto], [Cantidad], [PrecioUnitario]) VALUES (682, 302, 12, 1, CAST(15.00 AS Decimal(10, 2)))
 SET IDENTITY_INSERT [dbo].[DetalleVenta] OFF
 GO
 SET IDENTITY_INSERT [dbo].[Empleados] ON 
@@ -1430,7 +1421,6 @@ INSERT [dbo].[Ventas] ([IdVenta], [FechaVenta], [IdEmpleado]) VALUES (298, CAST(
 INSERT [dbo].[Ventas] ([IdVenta], [FechaVenta], [IdEmpleado]) VALUES (299, CAST(N'2026-11-28' AS Date), 1)
 GO
 INSERT [dbo].[Ventas] ([IdVenta], [FechaVenta], [IdEmpleado]) VALUES (300, CAST(N'2026-11-28' AS Date), 2)
-INSERT [dbo].[Ventas] ([IdVenta], [FechaVenta], [IdEmpleado]) VALUES (302, CAST(N'2026-11-28' AS Date), 1)
 SET IDENTITY_INSERT [dbo].[Ventas] OFF
 GO
 ALTER TABLE [dbo].[DetalleVenta] ADD  CONSTRAINT [DF_DetalleVenta_Cantidad]  DEFAULT ((1)) FOR [Cantidad]
@@ -1493,11 +1483,6 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-
--- ============================================================================
--- PASO 4C: PROCEDIMIENTOS ALMACENADOS (6)
--- Convención @Accion: 1 = Guardar (Insert/Update), 2 = Consultar, 3 = Eliminar
--- ============================================================================
 
 CREATE   PROCEDURE [dbo].[PA_CRUD_Categorias]
     @Accion INT,
@@ -1870,10 +1855,6 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-
--- ============================================================================
--- PASO 4D: TRIGGERS (3)
--- ============================================================================
 
 CREATE   TRIGGER [dbo].[TR_DetalleVenta_Insert_DescontarStock]
 ON [dbo].[DetalleVenta]

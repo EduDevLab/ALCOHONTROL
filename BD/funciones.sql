@@ -1,7 +1,7 @@
-USE [alcohontrol]
+USE [ALCOHONTROLv0]
 GO
 
-/****** Función escalar: Estado del stock de un producto ******/
+/*Estado del stock de un producto*/
 CREATE OR ALTER FUNCTION [dbo].[FN_EstadoStock] (@Existencias INT)
 RETURNS VARCHAR(15)
 AS
@@ -14,7 +14,7 @@ BEGIN
 END;
 GO
 
-/****** Función escalar: Total monetario de una venta ******/
+/*Total monetario de una venta*/
 CREATE OR ALTER FUNCTION [dbo].[FN_TotalVenta] (@IdVenta INT)
 RETURNS DECIMAL(10, 2)
 AS
@@ -29,7 +29,7 @@ BEGIN
 END;
 GO
 
-/****** Función escalar: Valor total del inventario actual ******/
+/*Valor total del inventario actual*/
 CREATE OR ALTER FUNCTION [dbo].[FN_ValorInventarioTotal] ()
 RETURNS DECIMAL(12, 2)
 AS
@@ -43,7 +43,7 @@ BEGIN
 END;
 GO
 
-/****** Función de tabla: Ventas dentro de un rango de fechas ******/
+/*Ventas dentro de un rango de fechas*/
 CREATE OR ALTER FUNCTION [dbo].[FN_CorteVentasPorRango] (
     @Desde DATE,
     @Hasta DATE
@@ -61,11 +61,11 @@ RETURN (
     FROM dbo.Vista_Reporte_Ventas VR
     INNER JOIN dbo.Ventas V ON VR.IdVenta = V.IdVenta
     WHERE VR.FechaVenta >= @Desde
-      AND VR.FechaVenta <= @Hasta
+    AND VR.FechaVenta <= @Hasta
 );
 GO
 
-/****** Función de tabla: Rendimiento por empleado en un rango de fechas ******/
+/*Rendimiento por empleado en un rango de fechas*/
 CREATE OR ALTER FUNCTION [dbo].[FN_RendimientoEmpleadosPorRango] (
     @Desde DATE,
     @Hasta DATE

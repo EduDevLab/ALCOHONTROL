@@ -1,16 +1,7 @@
-USE [alcohontrol]
+USE [ALCOHONTROLv0]
 GO
 
-/*
-================================================================================
-Convención de @Accion (valores enteros empezando en 1) para todos los SPs:
-  1 = Guardar (UPDATE si el registro existe por PK; INSERT si es nuevo o NULL/0)
-  2 = Consultar (todos los registros si el ID es NULL; o filtrado por ID)
-  3 = Eliminar (por PK)
-================================================================================
-*/
-
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_Productos] ******/
+/*PA_CRUD_Productos*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -27,7 +18,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdProducto IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.Productos WHERE IdProducto = @IdProducto)
@@ -73,7 +64,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_Categorias] ******/
+/*PA_CRUD_Categorias*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -86,7 +77,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdCategorias IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.Categorias WHERE IdCategorias = @IdCategorias)
@@ -128,7 +119,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_Proveedores] ******/
+/*PA_CRUD_Proveedores*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -142,7 +133,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdProveedor IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.Proveedores WHERE IdProveedor = @IdProveedor)
@@ -185,7 +176,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_Empleados] ******/
+/*PA_CRUD_Empleados*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -200,7 +191,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdEmpleado IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.Empleados WHERE IdEmpleado = @IdEmpleado)
@@ -244,7 +235,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_Ventas] ******/
+/*PA_CRUD_Ventas*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -258,7 +249,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdVenta IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.Ventas WHERE IdVenta = @IdVenta)
@@ -301,7 +292,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: StoredProcedure [dbo].[PA_CRUD_DetalleVenta] ******/
+/*PA_CRUD_DetalleVenta*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -317,7 +308,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1 = Guardar (INSERT o UPDATE automático según exista)
+    -- 1 = Guardar
     IF @Accion = 1
     BEGIN
         IF @IdDetalle IS NOT NULL AND EXISTS (SELECT 1 FROM dbo.DetalleVenta WHERE IdDetalle = @IdDetalle)
