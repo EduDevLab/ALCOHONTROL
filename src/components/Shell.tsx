@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
   ChartBar,
+  Database,
   MagnifyingGlass,
   MapTrifold,
   Package,
@@ -10,10 +11,12 @@ import {
   SignOut,
   SquaresFour,
   Users,
+  X,
   type Icon,
 } from '@phosphor-icons/react';
 import { CategoryIcon } from './CategoryIcon.tsx';
 import { StockBadge } from './ui/StockBadge.tsx';
+import { api } from '../services/api.ts';
 import { esAdministrador, type Empleado, type ProductoStockBajo, type VistaId } from '../types/alcohontrol.ts';
 
 interface NavItem {
@@ -60,8 +63,34 @@ export function Shell({
   children,
 }: ShellProps) {
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const isAdmin = esAdministrador(empleado.Puesto);
   const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+
+  useEffect(() => {
+    if (!backupNotice) return;
+    const timer = window.setTimeout(() => setBackupNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [backupNotice]);
+
+  async function handleAbrirRespaldos() {
+    if (backupLoading) return;
+    setBackupLoading(true);
+    setBackupNotice(null);
+    try {
+      const res = await api.respaldos.abrir();
+      setBackupNotice({
+        type: 'success',
+        text: res.mensaje || 'Aplicación de respaldos abierta correctamente.',
+      });
+    } catch (err) {
+      const text = err instanceof Error ? err.message : 'No se pudo abrir la aplicación de respaldos.';
+      setBackupNotice({ type: 'error', text });
+    } finally {
+      setBackupLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!alertsOpen) return;
@@ -127,6 +156,20 @@ export function Shell({
         </div>
 
         <div className="topbar-actions">
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn topbar-backup-btn"
+              onClick={() => void handleAbrirRespaldos()}
+              disabled={backupLoading}
+              title="Abrir herramienta de respaldos SQL (respaldoSQL.exe)"
+              aria-label="Abrir respaldos SQL"
+            >
+              <Database size={16} weight="duotone" />
+              <span>{backupLoading ? 'Abriendo…' : 'Respaldos'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn-circle"
@@ -272,6 +315,30 @@ export function Shell({
       </header>
 
       <main className="app-main">{children}</main>
+
+      <AnimatePresence>
+        {backupNotice && (
+          <motion.div
+            key="backup-toast"
+            className={`backup-toast inv-feedback-banner ${backupNotice.type === 'success' ? 'is-success' : 'is-error'}`}
+            role="status"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+          >
+            <span>{backupNotice.text}</span>
+            <button
+              type="button"
+              className="btn-ghost backup-toast-close"
+              onClick={() => setBackupNotice(null)}
+              aria-label="Cerrar aviso"
+            >
+              <X size={14} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
