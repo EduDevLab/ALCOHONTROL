@@ -866,17 +866,81 @@ body,
    CROQUIS DEL EXPENDIO — INTERACTIVE FLOORPLAN & RESIZE HANDLES
    ============================================================================ */
 
+.croquis-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 68%) minmax(0, 32%);
+  gap: 20px;
+  flex: 1;
+  min-height: 460px;
+  height: calc(100vh - 168px);
+}
+
+@media (max-width: 1080px) {
+  .croquis-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+
+  .croquis-layout > section.surface-card {
+    min-height: 480px;
+  }
+}
+
+.croquis-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.croquis-zoom-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.croquis-zoom-label {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.croquis-zoom-label.is-fit {
+  color: var(--accent-gold);
+}
+
 .croquis-stage {
   flex: 1;
   min-height: 0;
   overflow: auto;
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 16px;
+  padding: 18px;
   border-radius: var(--radius-xl);
   background: #06070a;
   border: 1px solid var(--border-subtle);
+}
+
+.croquis-canvas-frame {
+  position: relative;
+  flex-shrink: 0;
+  margin: auto;
 }
 
 .croquis-canvas {
@@ -906,11 +970,10 @@ body,
 
 .croquis-zone {
   position: absolute;
+  box-sizing: border-box;
   border-radius: var(--radius-xl);
-  padding: 11px 12px;
+  padding: 12px 14px;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   user-select: none;
@@ -919,6 +982,59 @@ body,
     border-color 150ms ease,
     background-color 150ms ease,
     box-shadow 150ms ease;
+}
+
+.croquis-zone.is-compact {
+  padding: 9px 10px;
+}
+
+.croquis-zone-content {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.croquis-zone-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.croquis-zone-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.croquis-zone-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.croquis-zone-preview {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
 }
 
 .croquis-zone:hover {
