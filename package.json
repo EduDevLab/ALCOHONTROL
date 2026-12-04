@@ -21,6 +21,10 @@
     "dev:server": "tsx watch backend/server.ts",
     "dev:all": "concurrently -n API,WEB -c cyan,green \"npm run dev:server\" \"npm run dev\"",
     "build": "tsc -b && vite build",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:exe": "tauri build --no-bundle",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -38,6 +42,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@rolldown/plugin-babel": "^0.3.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/babel__core": "^7.20.5",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

@@ -6,8 +6,6 @@ import type { ZoneResizeHandle } from './croquisGeometry.ts';
 interface CroquisZoneItemProps {
   zona: ZonaCroquis;
   index: number;
-  canvasWidth: number;
-  canvasHeight: number;
   isSelected: boolean;
   isEditing: boolean;
   isInteracting: boolean;
@@ -35,8 +33,6 @@ const CORNER_HANDLES: Array<{ handle: ZoneResizeHandle; className: string; label
 export function CroquisZoneItem({
   zona,
   index,
-  canvasWidth,
-  canvasHeight,
   isSelected,
   isEditing,
   isInteracting,
@@ -49,8 +45,28 @@ export function CroquisZoneItem({
   const agotados = productosZona.filter((p) => p.Existencias === 0).length;
   const bajos = productosZona.filter((p) => p.Existencias > 0 && p.Existencias <= 30).length;
 
+  const isNarrow = zona.width <= 150;
+  const isShort = zona.height <= 105;
+  const isCompact = isNarrow || isShort;
+  const maxLines = isShort ? 1 : zona.height >= 170 ? 4 : 2;
+  const maxItems = isShort ? 2 : zona.height >= 170 ? 5 : 3;
+
+  const summaryText =
+    productosZona.length === 0
+      ? 'Sin productos asignados'
+      : productosZona
+          .slice(0, maxItems)
+          .map((p) => `${p.Producto} (${p.Existencias})`)
+          .join(isNarrow ? '\n' : ' · ');
+
+  const tooltip =
+    productosZona.length === 0
+      ? `${zona.nombre} — Sin productos asignados`
+      : `${zona.nombre}: ${productosZona.map((p) => `${p.Producto} (${p.Existencias})`).join(', ')}`;
+
   const classNames = [
     'croquis-zone',
+    isCompact ? 'is-compact' : '',
     isSelected ? 'is-selected' : '',
     matchSearch ? 'is-search-match' : '',
     isInteracting ? 'is-interacting' : '',
@@ -62,6 +78,7 @@ export function CroquisZoneItem({
     <motion.div
       data-zone-id={zona.id}
       className={classNames}
+      title={tooltip}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{
@@ -77,52 +94,52 @@ export function CroquisZoneItem({
         }
       }}
       style={{
-        left: `${(zona.x / canvasWidth) * 100}%`,
-        top: `${(zona.y / canvasHeight) * 100}%`,
-        width: `${(zona.width / canvasWidth) * 100}%`,
-        height: `${(zona.height / canvasHeight) * 100}%`,
+        left: zona.x,
+        top: zona.y,
+        width: zona.width,
+        height: zona.height,
         cursor: isEditing ? (isInteracting ? 'grabbing' : 'grab') : 'pointer',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span
+      <div className="croquis-zone-content">
+        <div
+          className="croquis-zone-header"
+          style={
+            isNarrow
+              ? { flexDirection: 'column', alignItems: 'flex-start', gap: 5 }
+              : undefined
+          }
+        >
+          <span
+            className="croquis-zone-title"
+            style={{ fontSize: isCompact ? 13 : 14 }}
+          >
+            {zona.nombre}
+          </span>
+          {agotados > 0 ? (
+            <span className="badge badge-danger num-tabular croquis-zone-badge">
+              {agotados} agot.
+            </span>
+          ) : bajos > 0 ? (
+            <span className="badge badge-warn num-tabular croquis-zone-badge">
+              {bajos} bajo
+            </span>
+          ) : (
+            <span className="badge badge-ok num-tabular croquis-zone-badge">
+              {productosZona.length}
+            </span>
+          )}
+        </div>
+
+        <div
+          className="croquis-zone-preview"
           style={{
-            fontWeight: 600,
-            fontSize: 13,
-            color: 'var(--text-primary)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            WebkitLineClamp: maxLines,
+            whiteSpace: isNarrow ? 'pre-line' : 'normal',
           }}
         >
-          {zona.nombre}
-        </span>
-        {agotados > 0 ? (
-          <span className="badge badge-danger num-tabular">{agotados} agot.</span>
-        ) : bajos > 0 ? (
-          <span className="badge badge-warn num-tabular">{bajos} bajo</span>
-        ) : (
-          <span className="badge badge-ok num-tabular">{productosZona.length}</span>
-        )}
-      </div>
-
-      <div
-        style={{
-          fontSize: 11,
-          color: 'var(--text-muted)',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-        }}
-      >
-        {productosZona.length === 0
-          ? 'Sin productos asignados'
-          : productosZona
-              .slice(0, 3)
-              .map((p) => `${p.Producto} (${p.Existencias})`)
-              .join(' · ')}
+          {summaryText}
+        </div>
       </div>
 
       {isEditing && (
