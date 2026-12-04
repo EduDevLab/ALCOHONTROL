@@ -1,7 +1,7 @@
-USE [ModeloramaDB]
+USE [ALCOHONTROLv0]
 GO
 
-/****** Objeto: View [dbo].[Vista_Reporte_Productos] ******/
+/*Objeto: View [dbo].[Vista_Reporte_Productos*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -21,7 +21,7 @@ INNER JOIN dbo.Categorias C ON P.IdCategorias = C.IdCategorias
 INNER JOIN dbo.Proveedores PR ON P.IdProveedor = PR.IdProveedor;
 GO
 
-/****** Objeto: View [dbo].[Vista_Reporte_Ventas] ******/
+/*Vista_Reporte_Ventas*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -40,7 +40,7 @@ LEFT JOIN dbo.DetalleVenta DV ON V.IdVenta = DV.IdVenta
 GROUP BY V.IdVenta, V.FechaVenta, E.Nombre;
 GO
 
-/****** Objeto: View [dbo].[Vista_Reporte_DetalleVenta] ******/
+/*Vista_Reporte_DetalleVenta*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -60,7 +60,7 @@ INNER JOIN dbo.Ventas V ON DV.IdVenta = V.IdVenta
 INNER JOIN dbo.Productos P ON DV.IdProducto = P.IdProducto;
 GO
 
-/****** Objeto: View [dbo].[Vista_Productos_StockBajo] ******/
+/*Vista_Productos_StockBajo*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -81,7 +81,7 @@ INNER JOIN dbo.Proveedores PR ON P.IdProveedor = PR.IdProveedor
 WHERE P.Existencias <= 30;
 GO
 
-/****** Objeto: View [dbo].[Vista_Ventas_Por_Empleado] ******/
+/*Vista_Ventas_Por_Empleado*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON

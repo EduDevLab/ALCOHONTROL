@@ -1,7 +1,7 @@
-USE [ModeloramaDB]
+USE [ALCOHONTROLv0]
 GO
 
-/****** Objeto: Trigger [dbo].[TR_DetalleVenta_Insert_DescontarStock] ******/
+/*TR_DetalleVenta_Insert_DescontarStock*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -42,7 +42,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: Trigger [dbo].[TR_DetalleVenta_Update_AjustarStock] ******/
+/*TR_DetalleVenta_Update_AjustarStock*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -92,7 +92,7 @@ BEGIN
 END;
 GO
 
-/****** Objeto: Trigger [dbo].[TR_DetalleVenta_Delete_DevolverStock] ******/
+/*TR_DetalleVenta_Delete_DevolverStock*/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
