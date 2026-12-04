@@ -242,7 +242,7 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
         <ErrorCard message={error} onRetry={() => void cargarCatalogo()} />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(0, 38%)', gap: 20, flex: 1, minHeight: 0 }}>
-          <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <section className="surface-card view-card-enter" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="scroll-area" style={{ flex: 1, paddingRight: 4, scrollbarGutter: 'stable' }}>
               {!hayCoincidenciasCategoria ? (
                 <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -270,7 +270,7 @@ export function PosView({ empleado, searchQuery, onVentaCompletada }: PosViewPro
             </div>
           </section>
 
-          <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14, minHeight: 0 }}>
+          <aside className="surface-card view-card-enter view-card-delay-1" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14, minHeight: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Tag, Users } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
 import { SegmentedControl } from '../ui/SegmentedControl.tsx';
 import { esAdministrador, type VentaPorCategoria, type VentaPorEmpleado } from '../../types/alcohontrol.ts';
@@ -14,8 +13,6 @@ interface CortesBreakdownCardProps {
 
 type BreakdownTab = 'empleado' | 'categoria';
 
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
-
 function getInitials(nombre: string): string {
   const parts = nombre.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -28,11 +25,8 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
   const safeTotal = ingresoTotal > 0 ? ingresoTotal : 1;
 
   return (
-    <motion.section
-      className="surface-card"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, delay: 0.08, ease: EASE_OUT }}
+    <section
+      className="surface-card view-card-enter view-card-delay-2"
       style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
     >
       <div
@@ -61,11 +55,8 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
 
       <div className="scroll-area" style={{ flex: 1 }}>
         {vista === 'empleado' ? (
-          <motion.div
+          <div
             key="empleado"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14, ease: EASE_OUT }}
             style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
           >
               {porEmpleado.length === 0 ? (
@@ -149,13 +140,10 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
                   );
                 })
               )}
-            </motion.div>
+            </div>
           ) : (
-            <motion.div
+            <div
               key="categoria"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.14, ease: EASE_OUT }}
               style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               {porCategoria.length === 0 ? (
@@ -222,9 +210,9 @@ export function CortesBreakdownCard({ porEmpleado, porCategoria, ingresoTotal }:
                   );
                 })
               )}
-            </motion.div>
+            </div>
           )}
       </div>
-    </motion.section>
+    </section>
   );
 }

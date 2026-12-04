@@ -440,11 +440,8 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => void cargarTodo()} />
       ) : (
-        <motion.section
-          className="surface-card"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: EASE_OUT }}
+        <section
+          className="surface-card view-card-enter"
           style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
           <InventarioTables
@@ -492,7 +489,7 @@ export function InventarioView({ searchQuery, onStockChanged }: InventarioViewPr
               })
             }
           />
-        </motion.section>
+        </section>
       )}
 
       <InventarioModals

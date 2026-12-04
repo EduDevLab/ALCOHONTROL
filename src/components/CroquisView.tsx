@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowsOutSimple,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import {
+  ArrowsInSimple,
   Check,
   FloppyDisk,
-  MagnifyingGlassMinus,
-  MagnifyingGlassPlus,
   PencilSimple,
   Plus,
+  X,
 } from '@phosphor-icons/react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CroquisInspector } from './croquis/CroquisInspector.tsx';
 import { CroquisZoneItem } from './croquis/CroquisZoneItem.tsx';
 import {
@@ -18,23 +24,40 @@ import {
   computeZoneResize,
   DEFAULT_CANVAS_H,
   DEFAULT_CANVAS_W,
-  MIN_ZONE_H,
-  MIN_ZONE_W,
   type CanvasResizeHandle,
   type Rect,
   type ZoneResizeHandle,
 } from './croquis/croquisGeometry.ts';
+import {
+  createDefaultEmptyRejillas,
+  normalizeZonaRejillas,
+  syncProductosFromRejillas,
+} from './croquis/croquisShelfUtils.ts';
 import { ErrorCard } from './ui/ErrorCard.tsx';
 import { useDelayedLoading } from '../hooks/useDelayedLoading.ts';
 import { api } from '../services/api.ts';
-import type { ReporteProducto, ZonaCroquis } from '../types/alcohontrol.ts';
+import type { RejillaCroquis, ReporteProducto, ZonaCroquis } from '../types/alcohontrol.ts';
 
 interface CroquisViewProps {
   searchQuery: string;
-  onStockChanged: () => void;
+}
+
+interface CameraState {
+  x: number;
+  y: number;
+  zoom: number;
 }
 
 type InteractionState =
+  | {
+      type: 'pan';
+      startX: number;
+      startY: number;
+      origCamX: number;
+      origCamY: number;
+      origZoom: number;
+      pendingSelectZoneId?: string;
+    }
   | {
       type: 'drag-zone';
       id: string;
@@ -62,11 +85,21 @@ type InteractionState =
       lockedZoom: number;
     };
 
-const MIN_ZOOM = 0.35;
-const MAX_ZOOM = 1.5;
-const ZOOM_STEP = 0.1;
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 1.85;
 
-export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
+function normalizeZonasList(rawZonas: ZonaCroquis[]): ZonaCroquis[] {
+  return rawZonas.map((z) => {
+    const rejillas = normalizeZonaRejillas(z);
+    return {
+      ...z,
+      rejillas,
+      productos: syncProductosFromRejillas(rejillas),
+    };
+  });
+}
+
+export function CroquisView({ searchQuery }: CroquisViewProps) {
   const [zonas, setZonas] = useState<ZonaCroquis[]>([]);
   const [canvasWidth, setCanvasWidth] = useState(DEFAULT_CANVAS_W);
   const [canvasHeight, setCanvasHeight] = useState(DEFAULT_CANVAS_H);
@@ -79,21 +112,26 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [interaction, setInteraction] = useState<InteractionState | null>(null);
-  const [stageSize, setStageSize] = useState({ width: DEFAULT_CANVAS_W + 40, height: DEFAULT_CANVAS_H + 40 });
-  const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
+  const [viewportSize, setViewportSize] = useState({
+    width: DEFAULT_CANVAS_W + 88,
+    height: DEFAULT_CANVAS_H + 88,
+  });
+  const [camera, setCamera] = useState<CameraState>({ x: 0, y: 0, zoom: 1 });
+  const [hasCustomView, setHasCustomView] = useState(false);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLElement | null>(null);
 
   const cargarCroquis = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [croq, prods] = await Promise.all([api.croquis.obtener(), api.reportes.productos()]);
-      setZonas(croq.zonas);
+      const normalizadas = normalizeZonasList(croq.zonas);
+      setZonas(normalizadas);
       setCanvasWidth(croq.canvasWidth || DEFAULT_CANVAS_W);
       setCanvasHeight(croq.canvasHeight || DEFAULT_CANVAS_H);
       setCatalogo(prods);
-      setZonaActivaId((prev) => prev ?? croq.zonas[0]?.id ?? null);
+      setZonaActivaId((prev) => prev ?? normalizadas[0]?.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar el croquis.');
     } finally {
@@ -102,15 +140,22 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
   }, []);
 
   useEffect(() => {
+    if (!mensaje) return;
+    const timer = window.setTimeout(() => setMensaje(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [mensaje]);
+
+  useEffect(() => {
     let cancelled = false;
     Promise.all([api.croquis.obtener(), api.reportes.productos()])
       .then(([croq, prods]) => {
         if (!cancelled) {
-          setZonas(croq.zonas);
+          const normalizadas = normalizeZonasList(croq.zonas);
+          setZonas(normalizadas);
           setCanvasWidth(croq.canvasWidth || DEFAULT_CANVAS_W);
           setCanvasHeight(croq.canvasHeight || DEFAULT_CANVAS_H);
           setCatalogo(prods);
-          setZonaActivaId((prev) => prev ?? croq.zonas[0]?.id ?? null);
+          setZonaActivaId((prev) => prev ?? normalizadas[0]?.id ?? null);
           setError(null);
         }
       })
@@ -130,12 +175,12 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
   }, []);
 
   useEffect(() => {
-    const el = stageRef.current;
+    const el = viewportRef.current;
     if (!el) return;
 
     const updateSize = (width: number, height: number) => {
       if (width > 0 && height > 0) {
-        setStageSize((prev) =>
+        setViewportSize((prev) =>
           Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
             ? prev
             : { width, height },
@@ -152,35 +197,99 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loading]);
+  }, [loading, error]);
 
-  // Ajusta automáticamente el croquis completo dentro del ancho y alto disponibles del panel
-  const fitZoom = useMemo(() => {
-    const padding = modoEdicion ? 48 : 36;
-    const usableW = Math.max(260, stageSize.width - padding);
-    const usableH = Math.max(220, stageSize.height - padding);
+  // Ajusta automáticamente el croquis completo dentro del viewport disponible
+  const fitCamera = useMemo<CameraState>(() => {
+    const pad = 44;
+    const usableW = Math.max(200, viewportSize.width - pad * 2);
+    const usableH = Math.max(200, viewportSize.height - pad * 2);
     const scaleW = usableW / Math.max(1, canvasWidth);
     const scaleH = usableH / Math.max(1, canvasHeight);
-    return Math.max(MIN_ZOOM, Math.min(1, scaleW, scaleH));
-  }, [stageSize.width, stageSize.height, canvasWidth, canvasHeight, modoEdicion]);
+    const fitZoom = Math.max(MIN_ZOOM, Math.min(1.15, scaleW, scaleH));
+    return {
+      x: Math.round((viewportSize.width - canvasWidth * fitZoom) / 2),
+      y: Math.round((viewportSize.height - canvasHeight * fitZoom) / 2),
+      zoom: fitZoom,
+    };
+  }, [viewportSize.width, viewportSize.height, canvasWidth, canvasHeight]);
 
   const isResizingCanvas = interaction?.type === 'resize-canvas';
-  const zoom =
-    isResizingCanvas && interaction
-      ? interaction.lockedZoom
-      : zoomMode === 'fit'
-        ? fitZoom
-        : zoomMode;
+  const activeCamera = useMemo<CameraState>(() => {
+    const base = hasCustomView ? camera : fitCamera;
+    if (isResizingCanvas && interaction) {
+      return { ...base, zoom: interaction.lockedZoom };
+    }
+    return base;
+  }, [hasCustomView, camera, fitCamera, isResizingCanvas, interaction]);
 
-  const canvasMetricsRef = useRef({ canvasWidth, canvasHeight, zoom });
+  const cameraRef = useRef<CameraState>(activeCamera);
   useEffect(() => {
-    canvasMetricsRef.current = { canvasWidth, canvasHeight, zoom };
-  }, [canvasWidth, canvasHeight, zoom]);
+    cameraRef.current = activeCamera;
+  }, [activeCamera]);
 
+  const canvasMetricsRef = useRef({
+    canvasWidth,
+    canvasHeight,
+    zoom: activeCamera.zoom,
+  });
   useEffect(() => {
-    if (!interaction || !modoEdicion) return;
+    canvasMetricsRef.current = {
+      canvasWidth,
+      canvasHeight,
+      zoom: activeCamera.zoom,
+    };
+  }, [canvasWidth, canvasHeight, activeCamera.zoom]);
+
+  // Zoom suave con rueda del ratón centrado en la posición del cursor
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const cursorX = e.clientX - rect.left;
+      const cursorY = e.clientY - rect.top;
+      const prev = cameraRef.current;
+
+      const clampedDelta = Math.max(-120, Math.min(120, e.deltaY));
+      const factor = Math.exp(-clampedDelta * 0.0022);
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.zoom * factor));
+      const ratio = nextZoom / prev.zoom;
+
+      const nextX = cursorX - (cursorX - prev.x) * ratio;
+      const nextY = cursorY - (cursorY - prev.y) * ratio;
+
+      setHasCustomView(true);
+      setCamera({ x: nextX, y: nextY, zoom: nextZoom });
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [loading, error]);
+
+  // Paneo con el cursor (siempre activo) y edición de zonas/contenedor (en modo edición)
+  useEffect(() => {
+    if (!interaction) return;
 
     const handleMove = (ev: PointerEvent) => {
+      if (interaction.type === 'pan') {
+        const dxScreen = ev.clientX - interaction.startX;
+        const dyScreen = ev.clientY - interaction.startY;
+        if (Math.hypot(dxScreen, dyScreen) <= 4) return;
+
+        setHasCustomView(true);
+        setCamera({
+          x: interaction.origCamX + dxScreen,
+          y: interaction.origCamY + dyScreen,
+          zoom: interaction.origZoom,
+        });
+        return;
+      }
+
+      if (!modoEdicion) return;
+
       const { canvasWidth: cw, canvasHeight: ch, zoom: currentZoom } = canvasMetricsRef.current;
       const dx = (ev.clientX - interaction.startX) / currentZoom;
       const dy = (ev.clientY - interaction.startY) / currentZoom;
@@ -214,7 +323,13 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
       setCanvasHeight(nextSize.height);
     };
 
-    const handleEnd = () => {
+    const handleEnd = (ev: PointerEvent) => {
+      if (interaction.type === 'pan' && interaction.pendingSelectZoneId) {
+        const moved = Math.hypot(ev.clientX - interaction.startX, ev.clientY - interaction.startY);
+        if (moved <= 5) {
+          setZonaActivaId(interaction.pendingSelectZoneId);
+        }
+      }
       setInteraction(null);
     };
 
@@ -247,7 +362,7 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
       const res = await api.croquis.guardar({
         canvasWidth,
         canvasHeight,
-        zonas: zonas.map(({ id, nombre, x, y, width, height, color, productos }) => ({
+        zonas: zonas.map(({ id, nombre, x, y, width, height, color, productos, rejillas }) => ({
           id,
           nombre,
           x,
@@ -256,9 +371,10 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
           height,
           color,
           productos,
+          rejillas,
         })),
       });
-      setZonas(res.zonas);
+      setZonas(normalizeZonasList(res.zonas));
       setCanvasWidth(res.canvasWidth || DEFAULT_CANVAS_W);
       setCanvasHeight(res.canvasHeight || DEFAULT_CANVAS_H);
       setModoEdicion(false);
@@ -283,6 +399,7 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
       width,
       height,
       productos: [],
+      rejillas: createDefaultEmptyRejillas(3),
     };
     setZonas((prev) => [...prev, nueva]);
     setZonaActivaId(id);
@@ -299,42 +416,13 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
     setZonas((prev) => prev.map((z) => (z.id === id ? { ...z, nombre } : z)));
   };
 
-  const handleResizeZonaManual = (id: string, dimension: 'width' | 'height', value: number) => {
+  const handleUpdateRejillas = (zonaId: string, nextRejillas: RejillaCroquis[]) => {
+    const nextProductos = syncProductosFromRejillas(nextRejillas);
     setZonas((prev) =>
-      prev.map((z) => {
-        if (z.id !== id) return z;
-        if (dimension === 'width') {
-          const clamped = Math.max(MIN_ZONE_W, Math.min(canvasWidth - z.x, Math.round(value)));
-          return { ...z, width: clamped };
-        }
-        const clamped = Math.max(MIN_ZONE_H, Math.min(canvasHeight - z.y, Math.round(value)));
-        return { ...z, height: clamped };
-      }),
+      prev.map((z) =>
+        z.id === zonaId ? { ...z, rejillas: nextRejillas, productos: nextProductos } : z,
+      ),
     );
-  };
-
-  const toggleProductoEnZona = (idProducto: number) => {
-    if (!zonaActiva) return;
-    setZonas((prev) =>
-      prev.map((z) => {
-        if (z.id !== zonaActiva.id) return z;
-        const exists = z.productos.includes(idProducto);
-        const productos = exists
-          ? z.productos.filter((p) => p !== idProducto)
-          : [...z.productos, idProducto];
-        return { ...z, productos };
-      }),
-    );
-  };
-
-  const handleAjusteRapido = async (idProducto: number, delta: number) => {
-    try {
-      await api.productos.ajustarExistencias(idProducto, { delta });
-      await cargarCroquis();
-      onStockChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo ajustar el stock.');
-    }
   };
 
   const handleResetCanvasSize = () => {
@@ -354,26 +442,41 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
       origH: canvasHeight,
       minW,
       minH,
-      lockedZoom: zoom,
+      lockedZoom: activeCamera.zoom,
     });
   };
 
-  const adjustZoom = (delta: number) => {
-    setZoomMode((prev) => {
-      const current = prev === 'fit' ? fitZoom : prev;
-      const next = Math.round((current + delta) * 100) / 100;
-      return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+  const startPan = (clientX: number, clientY: number, pendingSelectZoneId?: string) => {
+    const cam = cameraRef.current;
+    setInteraction({
+      type: 'pan',
+      startX: clientX,
+      startY: clientY,
+      origCamX: cam.x,
+      origCamY: cam.y,
+      origZoom: cam.zoom,
+      pendingSelectZoneId,
     });
+  };
+
+  const handleViewportPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    startPan(e.clientX, e.clientY);
   };
 
   const q = searchQuery.trim().toLowerCase();
-  const scaledWidth = Math.round(canvasWidth * zoom);
-  const scaledHeight = Math.round(canvasHeight * zoom);
+  const isPanning = interaction?.type === 'pan';
+  const isCustomCanvas = canvasWidth !== DEFAULT_CANVAS_W || canvasHeight !== DEFAULT_CANVAS_H;
+  const gridStep = Math.max(12, Math.round(24 * activeCamera.zoom));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <div className="view-header">
-        <h1 className="view-title">Croquis del Expendio</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h1 className="view-title">Croquis del Expendio</h1>
+          <span className="badge badge-neutral num-tabular">{zonas.length} zonas</span>
+        </div>
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {modoEdicion ? (
             <>
@@ -418,24 +521,14 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
         </div>
       </div>
 
-      {mensaje && (
-        <div className="badge badge-ok" style={{ alignSelf: 'flex-start', marginBottom: 12 }}>
-          <Check size={13} />
-          {mensaje}
-        </div>
-      )}
-
       {loading ? (
         showSkeleton ? (
           <div className="croquis-layout">
-            <section className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="skeleton" style={{ width: '50%', height: 20 }} />
-              <div className="skeleton" style={{ width: '100%', flex: 1, minHeight: 340 }} />
-            </section>
+            <div className="skeleton" style={{ width: '100%', height: '100%', minHeight: 420, borderRadius: 24 }} />
             <aside className="surface-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="skeleton" style={{ width: '60%', height: 24 }} />
               {[0, 1, 2, 3].map((idx) => (
-                <div key={idx} className="skeleton" style={{ width: '100%', height: 46 }} />
+                <div key={idx} className="skeleton" style={{ width: '100%', height: 52 }} />
               ))}
             </aside>
           </div>
@@ -444,210 +537,194 @@ export function CroquisView({ searchQuery, onStockChanged }: CroquisViewProps) {
         <ErrorCard title="Error" message={error} onRetry={() => void cargarCroquis()} />
       ) : (
         <div className="croquis-layout">
-          {/* Lienzo interactivo */}
-          <motion.section
-            className="surface-card"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0, overflow: 'hidden' }}
+          {/* Viewport único interactivo sin cajas anidadas */}
+          <section
+            ref={viewportRef}
+            className={`croquis-viewport view-card-enter ${isPanning ? 'is-panning' : ''}`}
+            onPointerDown={handleViewportPointerDown}
+            onDoubleClick={() => {
+              if (!modoEdicion) setHasCustomView(false);
+            }}
+            style={{
+              backgroundPosition: `${activeCamera.x}px ${activeCamera.y}px`,
+              backgroundSize: `${gridStep}px ${gridStep}px`,
+            }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                {modoEdicion
-                  ? 'Arrastra las zonas para moverlas o usa las manijas en sus bordes y en el contenedor para reescalar.'
-                  : 'Haz clic en una zona para inspeccionar productos y ajustar existencias en tiempo real.'}
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                <div className="croquis-zoom-controls" role="group" aria-label="Controles de zoom">
-                  <button
-                    type="button"
-                    className="btn-ghost croquis-zoom-btn"
-                    onClick={() => adjustZoom(-ZOOM_STEP)}
-                    disabled={zoom <= MIN_ZOOM}
-                    title="Alejar"
-                    aria-label="Alejar croquis"
-                  >
-                    <MagnifyingGlassMinus size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-ghost croquis-zoom-label num-tabular ${zoomMode === 'fit' ? 'is-fit' : ''}`}
-                    onClick={() => setZoomMode('fit')}
-                    title="Ajustar croquis completo a la pantalla"
-                  >
-                    <ArrowsOutSimple size={12} />
-                    {Math.round(zoom * 100)}%
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost croquis-zoom-btn"
-                    onClick={() => adjustZoom(ZOOM_STEP)}
-                    disabled={zoom >= MAX_ZOOM}
-                    title="Acercar"
-                    aria-label="Acercar croquis"
-                  >
-                    <MagnifyingGlassPlus size={14} />
-                  </button>
-                </div>
-                <span className="badge badge-neutral num-tabular">
-                  {canvasWidth} × {canvasHeight}
-                </span>
-                <span className="badge badge-neutral num-tabular">{zonas.length} zonas</span>
-              </div>
+            <div
+              data-testid="croquis-canvas"
+              className={[
+                'croquis-canvas',
+                modoEdicion ? 'is-editing' : '',
+                isResizingCanvas ? 'is-resizing-canvas' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{
+                width: canvasWidth,
+                height: canvasHeight,
+                transform: isPanning
+                  ? `translate3d(${activeCamera.x}px, ${activeCamera.y}px, 0) scale(${activeCamera.zoom})`
+                  : `translate(${activeCamera.x}px, ${activeCamera.y}px) scale(${activeCamera.zoom})`,
+                transformOrigin: '0 0',
+              }}
+            >
+              {zonas.map((z) => {
+                const productosZona = z.productos
+                  .map((id) => catalogoPorId.get(id))
+                  .filter((p): p is ReporteProducto => Boolean(p));
+                const matchSearch =
+                  q.length > 0 &&
+                  (z.nombre.toLowerCase().includes(q) ||
+                    productosZona.some((p) => p.Producto.toLowerCase().includes(q)));
+                const isInteracting =
+                  interaction !== null &&
+                  (interaction.type === 'drag-zone' || interaction.type === 'resize-zone') &&
+                  interaction.id === z.id;
+
+                return (
+                  <CroquisZoneItem
+                    key={z.id}
+                    zona={z}
+                    isSelected={zonaActiva?.id === z.id}
+                    isEditing={modoEdicion}
+                    isInteracting={isInteracting}
+                    hasActiveSearch={q.length > 0}
+                    matchSearch={matchSearch}
+                    productosZona={productosZona}
+                    onSelect={setZonaActivaId}
+                    onStartPanOrSelect={(zonaId, e) => startPan(e.clientX, e.clientY, zonaId)}
+                    onStartDrag={(targetZona, e) =>
+                      setInteraction({
+                        type: 'drag-zone',
+                        id: targetZona.id,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        orig: {
+                          x: targetZona.x,
+                          y: targetZona.y,
+                          width: targetZona.width,
+                          height: targetZona.height,
+                        },
+                      })
+                    }
+                    onStartResize={(targetZona, handle, e) =>
+                      setInteraction({
+                        type: 'resize-zone',
+                        id: targetZona.id,
+                        handle,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        orig: {
+                          x: targetZona.x,
+                          y: targetZona.y,
+                          width: targetZona.width,
+                          height: targetZona.height,
+                        },
+                      })
+                    }
+                  />
+                );
+              })}
+
+              {modoEdicion && (
+                <>
+                  <div
+                    role="separator"
+                    aria-label="Reescalar ancho del plano"
+                    data-canvas-handle="e"
+                    className="croquis-canvas-handle croquis-canvas-handle-e"
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.stopPropagation();
+                      startCanvasResize('e', e.clientX, e.clientY);
+                    }}
+                  />
+                  <div
+                    role="separator"
+                    aria-label="Reescalar alto del plano"
+                    data-canvas-handle="s"
+                    className="croquis-canvas-handle croquis-canvas-handle-s"
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.stopPropagation();
+                      startCanvasResize('s', e.clientX, e.clientY);
+                    }}
+                  />
+                  <div
+                    role="separator"
+                    aria-label="Reescalar plano completo"
+                    data-canvas-handle="se"
+                    className="croquis-canvas-handle croquis-canvas-handle-se"
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.stopPropagation();
+                      startCanvasResize('se', e.clientX, e.clientY);
+                    }}
+                  />
+                </>
+              )}
             </div>
 
-            <div ref={stageRef} className="croquis-stage scroll-area">
-              <div
-                className="croquis-canvas-frame"
-                style={{
-                  width: scaledWidth,
-                  height: scaledHeight,
-                }}
+            <div className="croquis-hint-pill" aria-hidden="true">
+              {modoEdicion
+                ? 'Arrastra zonas o bordes para ajustar · Rueda para acercar'
+                : 'Arrastra para mover · Rueda para acercar'}
+            </div>
+
+            <AnimatePresence>
+              {mensaje && (
+                <div className="croquis-saved-toast-wrap" role="status" aria-live="polite">
+                  <motion.div
+                    className="croquis-saved-toast"
+                    initial={{ opacity: 0, y: -10, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <Check size={14} weight="bold" />
+                    <span>{mensaje}</span>
+                    <button
+                      type="button"
+                      className="croquis-saved-toast-close"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setMensaje(null)}
+                      aria-label="Cerrar notificación"
+                    >
+                      <X size={12} weight="bold" />
+                    </button>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
+
+            {hasCustomView && (
+              <button
+                type="button"
+                className="croquis-recenter-btn"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setHasCustomView(false)}
               >
-                <div
-                  data-testid="croquis-canvas"
-                  className={[
-                    'croquis-canvas',
-                    modoEdicion ? 'is-editing' : '',
-                    isResizingCanvas ? 'is-resizing-canvas' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{
-                    width: canvasWidth,
-                    height: canvasHeight,
-                    transform: `scale(${zoom})`,
-                    transformOrigin: 'top left',
-                  }}
-                >
-                  {zonas.map((z, index) => {
-                    const productosZona = z.productos
-                      .map((id) => catalogoPorId.get(id))
-                      .filter((p): p is ReporteProducto => Boolean(p));
-                    const matchSearch =
-                      q.length > 0 &&
-                      (z.nombre.toLowerCase().includes(q) ||
-                        productosZona.some((p) => p.Producto.toLowerCase().includes(q)));
-                    const isInteracting =
-                      interaction !== null &&
-                      (interaction.type === 'drag-zone' || interaction.type === 'resize-zone') &&
-                      interaction.id === z.id;
+                <ArrowsInSimple size={14} />
+                Centrar vista
+              </button>
+            )}
+          </section>
 
-                    return (
-                      <CroquisZoneItem
-                        key={z.id}
-                        zona={z}
-                        index={index}
-                        isSelected={zonaActiva?.id === z.id}
-                        isEditing={modoEdicion}
-                        isInteracting={isInteracting}
-                        matchSearch={matchSearch}
-                        productosZona={productosZona}
-                        onSelect={setZonaActivaId}
-                        onStartDrag={(targetZona, e) =>
-                          setInteraction({
-                            type: 'drag-zone',
-                            id: targetZona.id,
-                            startX: e.clientX,
-                            startY: e.clientY,
-                            orig: {
-                              x: targetZona.x,
-                              y: targetZona.y,
-                              width: targetZona.width,
-                              height: targetZona.height,
-                            },
-                          })
-                        }
-                        onStartResize={(targetZona, handle, e) =>
-                          setInteraction({
-                            type: 'resize-zone',
-                            id: targetZona.id,
-                            handle,
-                            startX: e.clientX,
-                            startY: e.clientY,
-                            orig: {
-                              x: targetZona.x,
-                              y: targetZona.y,
-                              width: targetZona.width,
-                              height: targetZona.height,
-                            },
-                          })
-                        }
-                      />
-                    );
-                  })}
-
-                  {modoEdicion && (
-                    <>
-                      <div
-                        role="separator"
-                        aria-label="Reescalar ancho del contenedor"
-                        data-canvas-handle="e"
-                        className="croquis-canvas-handle croquis-canvas-handle-e"
-                        onPointerDown={(e) => {
-                          if (e.button !== 0) return;
-                          e.stopPropagation();
-                          startCanvasResize('e', e.clientX, e.clientY);
-                        }}
-                      />
-                      <div
-                        role="separator"
-                        aria-label="Reescalar alto del contenedor"
-                        data-canvas-handle="s"
-                        className="croquis-canvas-handle croquis-canvas-handle-s"
-                        onPointerDown={(e) => {
-                          if (e.button !== 0) return;
-                          e.stopPropagation();
-                          startCanvasResize('s', e.clientX, e.clientY);
-                        }}
-                      />
-                      <div
-                        role="separator"
-                        aria-label="Reescalar contenedor completo"
-                        data-canvas-handle="se"
-                        className="croquis-canvas-handle croquis-canvas-handle-se"
-                        onPointerDown={(e) => {
-                          if (e.button !== 0) return;
-                          e.stopPropagation();
-                          startCanvasResize('se', e.clientX, e.clientY);
-                        }}
-                      />
-                    </>
-                  )}
-
-                  {isResizingCanvas && (
-                    <span className="croquis-dim-badge" data-testid="canvas-dim-badge">
-                      {canvasWidth} × {canvasHeight}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </motion.section>
-
-          {/* Inspector lateral */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-            style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
-          >
+          {/* Inspector lateral con gráfico modular de estante/refrigerador */}
+          <div className="view-card-enter view-card-delay-1" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <CroquisInspector
               zonaActiva={zonaActiva}
               modoEdicion={modoEdicion}
-              canvasWidth={canvasWidth}
-              canvasHeight={canvasHeight}
+              isCustomCanvas={isCustomCanvas}
+              searchQuery={searchQuery}
               catalogo={catalogo}
               catalogoPorId={catalogoPorId}
               onRenameZona={handleRenameZona}
-              onResizeZonaManual={handleResizeZonaManual}
               onEliminarZona={handleEliminarZona}
-              onToggleProducto={toggleProductoEnZona}
-              onAjusteRapido={handleAjusteRapido}
+              onUpdateRejillas={handleUpdateRejillas}
               onResetCanvasSize={handleResetCanvasSize}
             />
-          </motion.div>
+          </div>
         </div>
       )}
     </div>

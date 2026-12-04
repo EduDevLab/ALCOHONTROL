@@ -67,6 +67,10 @@ export function Shell({
   const [backupNotice, setBackupNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const isAdmin = esAdministrador(empleado.Puesto);
   const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const activeIndex = Math.max(
+    0,
+    visibleNav.findIndex((item) => item.id === vistaActiva),
+  );
 
   useEffect(() => {
     if (!backupNotice) return;
@@ -103,14 +107,17 @@ export function Shell({
 
   return (
     <div className="app-shell">
-      <div className="app-ambient-glow" aria-hidden="true" />
-
       <aside className="app-sidebar" aria-label="Navegación principal">
         <div className="sidebar-brand" title="Alcohontrol · Expendio Pacífico">
           AC
         </div>
 
         <nav className="sidebar-rail">
+          <span
+            className="nav-active-pill"
+            aria-hidden="true"
+            style={{ transform: `translateY(${activeIndex * 52}px)` }}
+          />
           {visibleNav.map((item) => {
             const IconComponent = item.icon;
             const active = item.id === vistaActiva;
@@ -124,13 +131,6 @@ export function Shell({
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >
-                {active && (
-                  <motion.span
-                    layoutId="nav-active-pill"
-                    className="nav-active-pill"
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
                 <IconComponent
                   size={20}
                   weight={active ? 'bold' : 'regular'}

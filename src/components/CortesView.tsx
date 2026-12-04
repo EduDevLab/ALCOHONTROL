@@ -366,11 +366,8 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
       ) : (
         corte && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, minHeight: 0 }}>
-            <motion.section
-              className="surface-card"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, ease: EASE_OUT }}
+            <section
+              className="surface-card view-card-enter"
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
@@ -413,7 +410,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>Por operación</div>
               </div>
-            </motion.section>
+            </section>
 
             <div
               style={{
@@ -424,11 +421,8 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                 minHeight: 0,
               }}
             >
-              <motion.section
-                className="surface-card"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, delay: 0.04, ease: EASE_OUT }}
+              <section
+                className="surface-card view-card-enter view-card-delay-1"
                 style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
               >
                 <div
@@ -455,7 +449,15 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                   </div>
                 ) : (
                   <div className="scroll-area" style={{ flex: 1 }}>
-                    <table className="clean-table">
+                    <table className="clean-table is-fixed">
+                      <colgroup>
+                        <col style={{ width: 84 }} />
+                        <col />
+                        <col style={{ width: 76 }} />
+                        <col style={{ width: 112 }} />
+                        <col style={{ width: 112 }} />
+                        <col style={{ width: 124 }} />
+                      </colgroup>
                       <thead>
                         <tr>
                           <th>Folio</th>
@@ -534,7 +536,7 @@ export function CortesView({ searchQuery, onStockChanged }: CortesViewProps) {
                     )}
                   </div>
                 )}
-              </motion.section>
+              </section>
 
               <CortesBreakdownCard
                 porEmpleado={corte.porEmpleado}

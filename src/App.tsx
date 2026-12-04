@@ -1,15 +1,28 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { CortesView } from './components/CortesView.tsx';
-import { CroquisView } from './components/CroquisView.tsx';
-import { DashboardView } from './components/DashboardView.tsx';
-import { EmpleadosView } from './components/EmpleadosView.tsx';
-import { InventarioView } from './components/InventarioView.tsx';
-import { PosView } from './components/PosView.tsx';
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Shell } from './components/Shell.tsx';
 import { TurnoSelector } from './components/TurnoSelector.tsx';
 import { api } from './services/api.ts';
 import { esAdministrador, type Empleado, type ProductoStockBajo, type VistaId } from './types/alcohontrol.ts';
+
+const DashboardView = lazy(() =>
+  import('./components/DashboardView.tsx').then((m) => ({ default: m.DashboardView })),
+);
+const PosView = lazy(() =>
+  import('./components/PosView.tsx').then((m) => ({ default: m.PosView })),
+);
+const CroquisView = lazy(() =>
+  import('./components/CroquisView.tsx').then((m) => ({ default: m.CroquisView })),
+);
+const InventarioView = lazy(() =>
+  import('./components/InventarioView.tsx').then((m) => ({ default: m.InventarioView })),
+);
+const CortesView = lazy(() =>
+  import('./components/CortesView.tsx').then((m) => ({ default: m.CortesView })),
+);
+const EmpleadosView = lazy(() =>
+  import('./components/EmpleadosView.tsx').then((m) => ({ default: m.EmpleadosView })),
+);
 
 const STORAGE_KEY = 'alcohontrol_empleado_activo';
 
@@ -45,7 +58,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [empleado, vistaActiva, alertTick]);
+  }, [empleado, alertTick]);
 
   const handleSelectEmpleado = (selected: Empleado) => {
     setEmpleado(selected);
@@ -79,31 +92,22 @@ export function App() {
         onSearchChange={setSearchQuery}
         stockBajo={stockBajo}
       >
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={vistaEfectiva}
-            className="view-stage"
-            initial={{ opacity: 0, y: 10, scale: 0.992 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.992 }}
-            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-          >
+        <Suspense fallback={null}>
+          <div key={vistaEfectiva} className="view-stage view-stage-enter">
             {vistaEfectiva === 'dashboard' && (
               <DashboardView searchQuery={searchQuery} onNavigate={setVistaActiva} />
             )}
             {vistaEfectiva === 'pos' && (
               <PosView empleado={empleado} searchQuery={searchQuery} onVentaCompletada={refreshAlerts} />
             )}
-            {vistaEfectiva === 'croquis' && (
-              <CroquisView searchQuery={searchQuery} onStockChanged={refreshAlerts} />
-            )}
+            {vistaEfectiva === 'croquis' && <CroquisView searchQuery={searchQuery} />}
             {vistaEfectiva === 'inventario' && (
               <InventarioView searchQuery={searchQuery} onStockChanged={refreshAlerts} />
             )}
             {vistaEfectiva === 'cortes' && <CortesView searchQuery={searchQuery} onStockChanged={refreshAlerts} />}
             {vistaEfectiva === 'empleados' && <EmpleadosView searchQuery={searchQuery} />}
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </Suspense>
       </Shell>
     </MotionConfig>
   );

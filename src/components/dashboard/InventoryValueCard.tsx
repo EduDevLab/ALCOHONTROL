@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { motion } from 'motion/react';
 import { TrendUp } from '@phosphor-icons/react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
 import type { ReporteProducto } from '../../types/alcohontrol.ts';
@@ -12,7 +11,6 @@ interface InventoryValueCardProps {
 }
 
 const CATEGORY_COLORS = ['#e5a93b', '#38bdf8', '#a855f7', '#22c55e'];
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 export function InventoryValueCard({ productos, stockBajoCount, loading }: InventoryValueCardProps) {
   const valorTotalInventario = useMemo(
@@ -38,12 +36,9 @@ export function InventoryValueCard({ productos, stockBajoCount, loading }: Inven
   }, [productos, valorTotalInventario]);
 
   return (
-    <motion.section
-      className="surface-card"
+    <section
+      className="surface-card view-card-enter view-card-delay-2"
       style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14, minHeight: 0 }}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.38, delay: 0.14, ease: EASE_OUT }}
     >
       {loading ? (
         <>
@@ -161,6 +156,6 @@ export function InventoryValueCard({ productos, stockBajoCount, loading }: Inven
           </div>
         </>
       )}
-    </motion.section>
+    </section>
   );
 }

@@ -20,7 +20,8 @@
         "minHeight": 680,
         "resizable": true,
         "center": true,
-        "visible": false
+        "visible": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,ElasticOverscroll --overscroll-history-navigation=0 --disable-background-networking --disable-component-update --disable-sync --js-flags=--max-old-space-size=192"
       }
     ],
     "security": {

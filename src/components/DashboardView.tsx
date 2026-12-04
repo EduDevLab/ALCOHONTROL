@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import { InventoryValueCard } from './dashboard/InventoryValueCard.tsx';
 import { SalesTrendChart } from './dashboard/SalesTrendChart.tsx';
 import { StockHealthAside } from './dashboard/StockHealthAside.tsx';
@@ -13,8 +12,6 @@ interface DashboardViewProps {
   searchQuery: string;
   onNavigate: (vista: VistaId) => void;
 }
-
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
   const [productos, setProductos] = useState<ReporteProducto[]>([]);
@@ -109,12 +106,9 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
           <SalesTrendChart ventas={ventas} todayIso={todayIso} loading={showSkeleton} />
 
           <div className="dashboard-bottom-row">
-            <motion.section
-              className="surface-card"
+            <section
+              className="surface-card view-card-enter view-card-delay-1"
               style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, delay: 0.08, ease: EASE_OUT }}
             >
               <div
                 style={{
@@ -180,7 +174,7 @@ export function DashboardView({ searchQuery, onNavigate }: DashboardViewProps) {
                   </table>
                 </div>
               )}
-            </motion.section>
+            </section>
 
             <InventoryValueCard productos={productos} stockBajoCount={stockBajo.length} loading={showSkeleton} />
           </div>

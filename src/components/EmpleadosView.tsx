@@ -290,11 +290,8 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
       ) : error ? (
         <ErrorCard title="Error" message={error} onRetry={() => void cargar()} />
       ) : (
-        <motion.section
-          className="surface-card"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: EASE_OUT }}
+        <section
+          className="surface-card view-card-enter"
           style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
           <div
@@ -464,7 +461,7 @@ export function EmpleadosView({ searchQuery }: EmpleadosViewProps) {
               )}
             </motion.div>
           </AnimatePresence>
-        </motion.section>
+        </section>
       )}
 
       <Modal

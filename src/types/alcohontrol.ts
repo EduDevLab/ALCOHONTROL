@@ -108,6 +108,12 @@ export interface ProductoCroquisDetalle {
   agotado: boolean;
 }
 
+export interface RejillaCroquis {
+  id: string;
+  nombre?: string;
+  productos: number[];
+}
+
 export interface ZonaCroquis {
   id: string;
   nombre: string;
@@ -117,6 +123,7 @@ export interface ZonaCroquis {
   height: number;
   color?: string;
   productos: number[];
+  rejillas?: RejillaCroquis[];
   productosDetalle?: ProductoCroquisDetalle[];
   totalProductos?: number;
   totalStockBajo?: number;

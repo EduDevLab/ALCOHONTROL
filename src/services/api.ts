@@ -16,6 +16,11 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:3001/api';
 
+const GET_CACHE_TTL_MS = 15_000;
+const MAX_CACHE_ENTRIES = 40;
+const getCache = new Map<string, { data: unknown; expiresAt: number }>();
+const inFlightGets = new Map<string, Promise<unknown>>();
+
 export class ApiError extends Error {
   status: number;
 
@@ -26,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function fetchJson<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
@@ -46,6 +51,48 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   return payload as T;
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const method = (options?.method ?? 'GET').toUpperCase();
+
+  if (method === 'GET' && path !== '/health') {
+    const cached = getCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+
+    const pending = inFlightGets.get(path);
+    if (pending) {
+      return pending as Promise<T>;
+    }
+
+    const promise = fetchJson<T>(path, options)
+      .then((data) => {
+        if (getCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = getCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            getCache.delete(oldestKey);
+          }
+        }
+        getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+        return data;
+      })
+      .finally(() => {
+        inFlightGets.delete(path);
+      });
+
+    inFlightGets.set(path, promise);
+    return promise;
+  }
+
+  try {
+    return await fetchJson<T>(path, options);
+  } finally {
+    if (method !== 'GET') {
+      getCache.clear();
+    }
+  }
 }
 
 export const api = {
@@ -196,7 +243,7 @@ export const api = {
   croquis: {
     obtener: () => request<CroquisResponse>('/croquis'),
     guardar: (payload: {
-      zonas: Array<Pick<ZonaCroquis, 'id' | 'nombre' | 'x' | 'y' | 'width' | 'height' | 'color' | 'productos'>>;
+      zonas: Array<Pick<ZonaCroquis, 'id' | 'nombre' | 'x' | 'y' | 'width' | 'height' | 'color' | 'productos' | 'rejillas'>>;
       canvasWidth: number;
       canvasHeight: number;
     }) =>

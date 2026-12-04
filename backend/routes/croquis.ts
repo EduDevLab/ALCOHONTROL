@@ -25,6 +25,12 @@ function clampDimension(value: unknown, fallback: number, min: number, max: numb
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
+export interface RejillaCroquisConfig {
+  id: string;
+  nombre?: string;
+  productos: number[];
+}
+
 export interface ZonaCroquisConfig {
   id: string;
   nombre: string;
@@ -34,6 +40,7 @@ export interface ZonaCroquisConfig {
   height: number;
   color?: string;
   productos: number[];
+  rejillas?: RejillaCroquisConfig[];
 }
 
 export interface CroquisFile {
@@ -156,13 +163,36 @@ croquisRouter.put('/croquis', async (req, res) => {
       return;
     }
 
-    const productos: number[] = Array.isArray(z.productos)
-      ? Array.from(
-          new Set<number>(
-            z.productos.map((p: unknown) => Number(p)).filter((n: number) => Number.isInteger(n) && n > 0),
-          ),
-        )
-      : [];
+    let rejillas: RejillaCroquisConfig[] | undefined;
+    if (Array.isArray(z.rejillas)) {
+      rejillas = z.rejillas.map((rawRejilla: unknown, idx: number) => {
+        const r = (rawRejilla ?? {}) as Record<string, unknown>;
+        const rid = typeof r.id === 'string' && r.id.trim() ? r.id.trim() : `rejilla-${idx + 1}`;
+        const nombre = typeof r.nombre === 'string' && r.nombre.trim() ? r.nombre.trim() : undefined;
+        const rProductos: number[] = Array.isArray(r.productos)
+          ? Array.from(
+              new Set<number>(
+                r.productos.map((p: unknown) => Number(p)).filter((n: number) => Number.isInteger(n) && n > 0),
+              ),
+            )
+          : [];
+        return {
+          id: rid,
+          ...(nombre ? { nombre } : {}),
+          productos: rProductos,
+        };
+      });
+    }
+
+    const productos: number[] = rejillas
+      ? Array.from(new Set<number>(rejillas.flatMap((r) => r.productos)))
+      : Array.isArray(z.productos)
+        ? Array.from(
+            new Set<number>(
+              z.productos.map((p: unknown) => Number(p)).filter((n: number) => Number.isInteger(n) && n > 0),
+            ),
+          )
+        : [];
 
     sanitized.push({
       id: z.id.trim(),
@@ -173,6 +203,7 @@ croquisRouter.put('/croquis', async (req, res) => {
       height: Math.round(Number(z.height)),
       ...(typeof z.color === 'string' && z.color.trim() ? { color: z.color.trim() } : {}),
       productos,
+      ...(rejillas ? { rejillas } : {}),
     });
   }
 

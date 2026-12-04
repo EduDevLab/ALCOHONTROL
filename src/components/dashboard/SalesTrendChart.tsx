@@ -134,12 +134,9 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
   }
 
   return (
-    <motion.section
-      className="surface-card"
+    <section
+      className="surface-card view-card-enter"
       style={{ flexShrink: 0 }}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.36, delay: 0.02, ease: EASE_OUT }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
@@ -353,6 +350,6 @@ export function SalesTrendChart({ ventas, todayIso, loading }: SalesTrendChartPr
           </>
         )}
       </div>
-    </motion.section>
+    </section>
   );
 }

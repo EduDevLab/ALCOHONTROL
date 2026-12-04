@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { motion } from 'motion/react';
 import { ArrowRight } from '@phosphor-icons/react';
 import { CategoryIcon } from '../CategoryIcon.tsx';
 import type { ProductoStockBajo, ReporteProducto } from '../../types/alcohontrol.ts';
@@ -12,8 +11,6 @@ interface StockHealthAsideProps {
   loading: boolean;
   onNavigateInventario: () => void;
 }
-
-const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 
 export function StockHealthAside({
   productos,
@@ -31,12 +28,9 @@ export function StockHealthAside({
   const gaugeDashOffset = 100 - Math.min(100, Math.max(0, saludPct));
 
   return (
-    <motion.aside
-      className="surface-card"
+    <aside
+      className="surface-card view-card-enter view-card-delay-3"
       style={{ display: 'flex', flexDirection: 'column', gap: 20, minHeight: 0 }}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT }}
     >
       <div style={{ flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -203,6 +197,6 @@ export function StockHealthAside({
           </div>
         )}
       </div>
-    </motion.aside>
+    </aside>
   );
 }

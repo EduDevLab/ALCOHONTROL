@@ -1,17 +1,17 @@
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { motion } from 'motion/react';
 import type { ReporteProducto, ZonaCroquis } from '../../types/alcohontrol.ts';
 import type { ZoneResizeHandle } from './croquisGeometry.ts';
 
 interface CroquisZoneItemProps {
   zona: ZonaCroquis;
-  index: number;
   isSelected: boolean;
   isEditing: boolean;
   isInteracting: boolean;
+  hasActiveSearch: boolean;
   matchSearch: boolean;
   productosZona: ReporteProducto[];
   onSelect: (id: string) => void;
+  onStartPanOrSelect: (zonaId: string, e: ReactPointerEvent<HTMLDivElement>) => void;
   onStartDrag: (zona: ZonaCroquis, e: ReactPointerEvent<HTMLDivElement>) => void;
   onStartResize: (zona: ZonaCroquis, handle: ZoneResizeHandle, e: ReactPointerEvent<HTMLDivElement>) => void;
 }
@@ -32,32 +32,38 @@ const CORNER_HANDLES: Array<{ handle: ZoneResizeHandle; className: string; label
 
 export function CroquisZoneItem({
   zona,
-  index,
   isSelected,
   isEditing,
   isInteracting,
+  hasActiveSearch,
   matchSearch,
   productosZona,
   onSelect,
+  onStartPanOrSelect,
   onStartDrag,
   onStartResize,
 }: CroquisZoneItemProps) {
-  const agotados = productosZona.filter((p) => p.Existencias === 0).length;
-  const bajos = productosZona.filter((p) => p.Existencias > 0 && p.Existencias <= 30).length;
-
-  const isNarrow = zona.width <= 150;
+  const isNarrow = zona.width <= 165;
   const isShort = zona.height <= 105;
   const isCompact = isNarrow || isShort;
-  const maxLines = isShort ? 1 : zona.height >= 170 ? 4 : 2;
-  const maxItems = isShort ? 2 : zona.height >= 170 ? 5 : 3;
 
-  const summaryText =
-    productosZona.length === 0
-      ? 'Sin productos asignados'
-      : productosZona
-          .slice(0, maxItems)
-          .map((p) => `${p.Producto} (${p.Existencias})`)
-          .join(isNarrow ? '\n' : ' · ');
+  const cols =
+    zona.width >= 760
+      ? 4
+      : zona.width >= 520
+        ? 3
+        : zona.width >= 340
+          ? 2
+          : 1;
+  const headerAndPadding = isCompact ? 38 : 52;
+  const rowHeight = isCompact ? 18 : 23;
+  const maxRowsPerCol = Math.max(1, Math.floor((zona.height - headerAndPadding) / rowHeight));
+  const capacity = cols * maxRowsPerCol;
+
+  const hasOverflow = productosZona.length > capacity;
+  const visibleCount = hasOverflow ? Math.max(1, capacity - 1) : productosZona.length;
+  const visibleProductos = productosZona.slice(0, visibleCount);
+  const remainingCount = productosZona.length - visibleProductos.length;
 
   const tooltip =
     productosZona.length === 0
@@ -69,28 +75,26 @@ export function CroquisZoneItem({
     isCompact ? 'is-compact' : '',
     isSelected ? 'is-selected' : '',
     matchSearch ? 'is-search-match' : '',
+    hasActiveSearch && !matchSearch ? 'is-search-dimmed' : '',
     isInteracting ? 'is-interacting' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <motion.div
+    <div
       data-zone-id={zona.id}
       className={classNames}
       title={tooltip}
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{
-        duration: 0.22,
-        delay: Math.min(index * 0.03, 0.2),
-        ease: [0.22, 1, 0.36, 1],
-      }}
       onPointerDown={(e) => {
+        if (e.button === 1) return;
         if (e.button !== 0) return;
-        onSelect(zona.id);
+        e.stopPropagation();
         if (isEditing) {
+          onSelect(zona.id);
           onStartDrag(zona, e);
+        } else {
+          onStartPanOrSelect(zona.id, e);
         }
       }}
       style={{
@@ -98,48 +102,47 @@ export function CroquisZoneItem({
         top: zona.y,
         width: zona.width,
         height: zona.height,
-        cursor: isEditing ? (isInteracting ? 'grabbing' : 'grab') : 'pointer',
+        cursor: isEditing ? (isInteracting ? 'grabbing' : 'grab') : 'inherit',
       }}
     >
       <div className="croquis-zone-content">
-        <div
-          className="croquis-zone-header"
-          style={
-            isNarrow
-              ? { flexDirection: 'column', alignItems: 'flex-start', gap: 5 }
-              : undefined
-          }
-        >
+        <div className="croquis-zone-header">
           <span
             className="croquis-zone-title"
-            style={{ fontSize: isCompact ? 13 : 14 }}
+            style={{ fontSize: isCompact ? 15 : 18 }}
           >
             {zona.nombre}
           </span>
-          {agotados > 0 ? (
-            <span className="badge badge-danger num-tabular croquis-zone-badge">
-              {agotados} agot.
-            </span>
-          ) : bajos > 0 ? (
-            <span className="badge badge-warn num-tabular croquis-zone-badge">
-              {bajos} bajo
-            </span>
-          ) : (
-            <span className="badge badge-ok num-tabular croquis-zone-badge">
-              {productosZona.length}
-            </span>
-          )}
         </div>
 
-        <div
-          className="croquis-zone-preview"
-          style={{
-            WebkitLineClamp: maxLines,
-            whiteSpace: isNarrow ? 'pre-line' : 'normal',
-          }}
-        >
-          {summaryText}
-        </div>
+        {productosZona.length === 0 ? (
+          <div className="croquis-zone-empty">Sin productos</div>
+        ) : (
+          <div
+            className="croquis-zone-list"
+            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+          >
+            {visibleProductos.map((p) => {
+              const stockTone =
+                p.Existencias === 0
+                  ? 'is-danger'
+                  : p.Existencias <= 30
+                    ? 'is-warn'
+                    : 'is-ok';
+              return (
+                <div key={p.IdProducto} className="croquis-zone-item-row">
+                  <span className="croquis-zone-item-name">{p.Producto}</span>
+                  <span className={`croquis-zone-item-qty num-tabular ${stockTone}`}>
+                    {p.Existencias}
+                  </span>
+                </div>
+              );
+            })}
+            {remainingCount > 0 && (
+              <div className="croquis-zone-more">+{remainingCount} más</div>
+            )}
+          </div>
+        )}
       </div>
 
       {isEditing && (
@@ -174,12 +177,6 @@ export function CroquisZoneItem({
           ))}
         </>
       )}
-
-      {isInteracting && (
-        <span className="croquis-dim-badge" data-testid={`zone-dim-${zona.id}`}>
-          {zona.width} × {zona.height}
-        </span>
-      )}
-    </motion.div>
+    </div>
   );
 }
